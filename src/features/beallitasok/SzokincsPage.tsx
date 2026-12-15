@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import type { AppDb } from '../../data/db'
-import { addWord, deleteWord, listWords, restoreWord, updateWord, type Word } from '../../data/words'
+import { nameUses, renameUses, type Uses } from '../../data/rename'
+import { addWord, deleteWord, listWords, mergeWord, restoreWord, updateWord, type Word } from '../../data/words'
 import { DEPTS, type Dept } from '../../domain/depts'
 import { capitalize, fmtNum, normalize, parseNum } from '../../domain/format'
 import { TAGS, type Tag } from '../../domain/tags'
@@ -17,6 +18,7 @@ export function SzokincsPage({ db, say }: { db: AppDb; say(msg: string, action?:
   const words = useLiveQuery(() => listWords(db), [db])
   const [q, setQ] = useState('')
   const [edit, setEdit] = useState<Word | null>(null)
+  const [ask, setAsk] = useState<Ask | null>(null)
   if (!words) return null
   const key = normalize(q)
   const shown = words.filter((w) => normalize(w.name).includes(key))
@@ -26,6 +28,23 @@ export function SzokincsPage({ db, say }: { db: AppDb; say(msg: string, action?:
     const gone = await deleteWord(db, w.nameKey)
     setEdit(null)
     say(`${w.name} törölve a szókincsből`, gone && { label: 'Visszavonás', run: () => void restoreWord(db, gone) })
+  }
+
+  async function save(old: Word, p: Patch): Promise<'ok' | 'noName'> {
+    const r = await updateWord(db, old.nameKey, p)
+    if (r === 'noName') return r
+    const name = capitalize(p.name), uses = await nameUses(db, old.nameKey, name)
+    setEdit(null)
+    if (r === 'taken' || uses.recipes + uses.pantry + uses.list > 0) setAsk({ old, name, uses, merge: r === 'taken' })
+    else say(`${name} elmentve`)
+    return 'ok'
+  }
+
+  async function rename({ old, name, merge }: Ask) {
+    setAsk(null)
+    if (merge) await mergeWord(db, old.nameKey, normalize(name))
+    const { separate } = await renameUses(db, old.nameKey, name)
+    say(old.name === name ? `${name}, mindenhol átírva` : separate ? `Átírtam, de Itthon a ${old.name} és a ${name} más egységben van, ezért külön maradt. Írd át az egyik egységét.` : `${old.name} → ${name}, mindenhol átírva`)
   }
 
   return (
@@ -43,13 +62,33 @@ export function SzokincsPage({ db, say }: { db: AppDb; say(msg: string, action?:
           </button>
         ))}
       </div>
-      {edit && <WordSheet key={edit.nameKey} word={edit} say={say} onDelete={() => void remove(edit)} onClose={() => setEdit(null)} onSave={(w) => updateWord(db, edit.nameKey, w)} />}
+      {edit && <WordSheet key={edit.nameKey} word={edit} say={say} onDelete={() => void remove(edit)} onClose={() => setEdit(null)} onSave={(w) => save(edit, w)} />}
+      {ask && (
+        <Sheet
+          open title={ask.merge ? `${ask.name} már van a szókincsben` : 'Átírjam mindenhol?'} onClose={() => setAsk(null)}
+          footer={
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button type="button" onClick={() => setAsk(null)} style={{ ...big, background: 'var(--sand)', color: 'var(--ink)' }}>{ask.merge ? 'Mégse' : 'Nem, maradjon'}</button>
+              <button type="button" onClick={() => void rename(ask)} style={{ ...big, background: 'var(--green)', color: 'var(--bg)' }}>{ask.merge ? 'Összevonom' : 'Igen, átírom'}</button>
+            </div>
+          }
+        >
+          <div style={{ fontSize: 14, lineHeight: 1.5 }}>
+            {ask.merge && <>A „{ask.old.name}” szó törlődik, és a „{ask.name}” marad. </>}
+            {usesText(ask.uses) && <>{ask.old.name === ask.name ? 'Az ékezet nélküli vagy kisbetűs név helyett' : `„${ask.old.name}” helyett`} „{ask.name}” lesz itt: <b>{usesText(ask.uses)}</b>. Ha valahol már van {ask.name}, összevonom vele.</>}
+          </div>
+        </Sheet>
+      )}
     </>
   )
 }
 
+type Ask = { old: Word; name: string; uses: Uses; /** az új név már külön szó */ merge: boolean }
+const big = { flex: 1, height: 52, border: 0, borderRadius: 16, font: '700 14px var(--font-body)' } as const
+const usesText = (u: Uses) => [u.recipes && `${u.recipes} recept`, u.pantry && `${u.pantry} itthoni tétel`, u.list && `${u.list} tétel a listán`].filter(Boolean).join(', ')
+
 type Patch = { name: string; dept?: Dept; place?: Tag; gPerDb?: number }
-function WordSheet({ word, say, onSave, onDelete, onClose }: { word: Word; say(m: string): void; onSave(w: Patch): ReturnType<typeof updateWord>; onDelete(): void; onClose(): void }) {
+function WordSheet({ word, say, onSave, onDelete, onClose }: { word: Word; say(m: string): void; onSave(w: Patch): Promise<'ok' | 'noName'>; onDelete(): void; onClose(): void }) {
   const [name, setName] = useState(word.name)
   const [dept, setDept] = useState(word.dept)
   const [place, setPlace] = useState(word.place)
@@ -57,11 +96,7 @@ function WordSheet({ word, say, onSave, onDelete, onClose }: { word: Word; say(m
   async function save() {
     const g = weight.trim() ? parseNum(weight) : undefined
     if (g === null) return say('A darabsúly szám legyen, grammban')
-    const r = await onSave({ name, dept, place, gPerDb: g })
-    if (r === 'noName') return say('Adj nevet a szónak')
-    if (r === 'taken') return say(`${capitalize(name)} már benne van a szókincsben`)
-    onClose()
-    say(`${capitalize(name)} elmentve`)
+    if ((await onSave({ name, dept, place, gPerDb: g })) === 'noName') say('Adj nevet a szónak')
   }
   return (
     <Sheet

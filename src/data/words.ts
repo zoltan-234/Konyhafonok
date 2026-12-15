@@ -33,6 +33,16 @@ export async function updateWord(db: AppDb, nameKey: string, w: { name: string; 
   })
 }
 
+/** Az elírt szó beolvasztása egy meglévőbe: annak az adatai maradnak, ami hiányzik belőle, azt az elírttól kapja. */
+export async function mergeWord(db: AppDb, fromKey: string, toKey: string): Promise<void> {
+  await db.transaction('rw', db.learned, async () => {
+    const [from, to] = await db.learned.bulkGet([fromKey, toKey])
+    if (!from || !to) return
+    await db.learned.put({ ...from, ...to })
+    await db.learned.delete(fromKey)
+  })
+}
+
 /** Törli a szót mindennel, amit hozzá megjegyzett; a visszaadottal visszaállítható. */
 export async function deleteWord(db: AppDb, nameKey: string): Promise<Learned | undefined> {
   return db.transaction('rw', db.learned, async () => {

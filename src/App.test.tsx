@@ -201,7 +201,7 @@ test('a lista változása a widgethez megy', async () => {
   const f = fakeBridge()
   render(<App />)
   await act(() => addToList(db, { name: 'Vaj', qty: 1, unit: 'db', source: { kind: 'kézi', label: 'kézi', qty: 1, unit: 'db' } }))
-  await waitFor(() => expect(f.summaries.at(-1)).toEqual({ count: 1, names: ['Vaj'] }))
+  await waitFor(() => expect(f.summaries.at(-1)).toMatchObject({ count: 1, names: ['Vaj'] }))
 })
 
 test('a widget Lista gombja a Lista fület nyitja', async () => {

@@ -21,6 +21,7 @@ import { notifier } from './platform/alarm'
 import { rescheduleRunning } from './data/timers'
 import { onBack } from './platform/back'
 import { useRinging } from './platform/beep'
+import { useWords } from './ui/useWords'
 import { useKeyboardOpen } from './platform/keyboard'
 import { BottomNav, TABS, type Tab } from './ui/BottomNav'
 import { FloatContext } from './ui/float'
@@ -64,7 +65,8 @@ export default function App({ getNow = Date.now }: { getNow?: () => number }) {
   }, [getNow])
   // a widget mindig a lista mostani állapotát mutatja
   const listNow = useLiveQuery(() => listItems(db), [])
-  useEffect(() => { if (listNow) void widgetBridge().setSummary(widgetSummary(listNow)) }, [listNow])
+  const { words } = useWords(db)
+  useEffect(() => { if (listNow && words) void widgetBridge().setSummary(widgetSummary(listNow, words)) }, [listNow, words])
   useEffect(() => widgetBridge().onOpenList(() => { setTool(null); setTab('lista') }), [])
   // gépelés közben az alsó menü helyét a lista kapja
   const keyboard = useKeyboardOpen()

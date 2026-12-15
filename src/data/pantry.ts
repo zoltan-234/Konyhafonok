@@ -20,7 +20,7 @@ export async function listPantry(db: AppDb): Promise<PantryItem[]> {
 }
 
 /** Egységváltáskor a „legalább” is átvált; ha nem váltható, egy lépésnyi lesz. */
-function withUnit(p: PantryItem, unit: Unit): PantryItem {
+export function withUnit(p: PantryItem, unit: Unit): PantryItem {
   if (p.min === undefined || p.unit === unit) return { ...p, unit }
   const min = canConvert(p.unit, unit) ? convert(p.min, p.unit, unit) : 0
   return { ...p, unit, min: min || stepFor(unit) }

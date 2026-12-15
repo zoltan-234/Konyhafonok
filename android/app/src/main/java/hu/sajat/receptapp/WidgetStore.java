@@ -2,6 +2,8 @@ package hu.sajat.receptapp;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import java.util.ArrayList;
+import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -23,6 +25,14 @@ final class WidgetStore {
         } catch (JSONException e) {
             return new JSONObject();
         }
+    }
+
+    /** a szókincs nevei, ahogy az app legutóbb átadta */
+    static List<String> words(Context c) {
+        List<String> out = new ArrayList<>();
+        JSONArray a = readSummary(c).optJSONArray("words");
+        for (int i = 0; a != null && i < a.length(); i++) out.add(a.optString(i));
+        return out;
     }
 
     static synchronized void writeSummary(Context c, JSONObject s) {

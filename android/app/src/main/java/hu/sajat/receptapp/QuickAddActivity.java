@@ -17,6 +17,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import java.util.List;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -26,13 +27,16 @@ import org.json.JSONObject;
  */
 public class QuickAddActivity extends Activity {
     private static final int GREEN = 0xFF1B3A2D, INK = 0xFF142922, MUTED = 0xFF5E6B64, LINE = 0xFFE7E1D3, ERR = 0xFFB3261E, OK = 0xFF2E6B47;
-    private static final String[] QTYS = {"1 db", "2 dl", "4 dl", "1 l", "más…"};
+    private static final String NONE = "nincs mennyiség";
+    private static final String[] QTYS = {"1 db", "2 dl", "4 dl", "1 l", NONE, "más…"};
     private static final String[] PLACES = {"Hűtő", "Fagyasztó", "Kamra", "Polc", "Szekrény", "Italok"};
 
     private boolean home;
     private String qty = QTYS[0], place = PLACES[0];
     private EditText name, own;
     private TextView note;
+    private List<String> words;
+    private LinearLayout hints;
     /** hozzáadás után a következő név gépeléséig nem ad hozzá újra (dupla koppintás ellen) */
     private boolean sent;
 
@@ -67,12 +71,16 @@ public class QuickAddActivity extends Activity {
             public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
             public void onTextChanged(CharSequence c, int a, int b, int d) {}
             public void afterTextChanged(Editable e) {
+                suggest(e.toString());
                 if (e.length() == 0) return;
                 sent = false;
                 note.setVisibility(View.GONE);
             }
         });
         root.addView(name);
+        words = WidgetStore.words(this);
+        hints = column();
+        root.addView(hints);
 
         root.addView(label("Mennyiség"));
         own = field("pl. 25 dkg");
@@ -109,6 +117,27 @@ public class QuickAddActivity extends Activity {
         keyboard(name);
     }
 
+    /** a név alatt legfeljebb 3 javaslat; koppintásra kitölti a nevet */
+    private void suggest(String typed) {
+        hints.removeAllViews();
+        for (String w : WordSuggest.suggest(words, typed, 3)) {
+            TextView t = text(w, 16, INK);
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setMinHeight(dp(44));
+            t.setPadding(dp(14), 0, dp(14), 0);
+            t.setBackground(box(0xFFE6EEE8, 0xFFE6EEE8, 12));
+            t.setOnClickListener(v -> {
+                name.setText(w);
+                name.setSelection(w.length());
+                // a kész név után („Krumpli”) ne ajánlja tovább a „Krumplipüré”-t
+                hints.removeAllViews();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = dp(4);
+            hints.addView(t, lp);
+        }
+    }
+
     /** a mező kapja a fókuszt, és jöjjön fel a billentyűzet (a stateVisible magában nem mindig elég) */
     private void keyboard(EditText e) {
         e.requestFocus();
@@ -120,11 +149,12 @@ public class QuickAddActivity extends Activity {
         String n = name.getText().toString().trim();
         String q = "más…".equals(qty) ? own.getText().toString().trim() : qty;
         if (n.isEmpty()) { fail("Írd be, miről van szó"); return; }
-        if (!q.matches(".*\\d.*")) { fail("Írd be a mennyiséget, pl. 25 dkg"); return; }
+        boolean none = NONE.equals(q);
+        if (!none && !q.matches(".*\\d.*")) { fail("Írd be a mennyiséget, pl. 25 dkg"); return; }
         sent = true;
         JSONObject item = new JSONObject();
         try {
-            item.put("mode", home ? "itthon" : "lista").put("name", n).put("qty", q);
+            item.put("mode", home ? "itthon" : "lista").put("name", n).put("qty", none ? "van" : q);
             if (home) item.put("place", place);
         } catch (JSONException e) {
             return;
@@ -132,9 +162,10 @@ public class QuickAddActivity extends Activity {
         boolean had = WidgetStore.appendQueue(this, item);
         ListWidgetProvider.refresh(this);
         String nice = Character.toUpperCase(n.charAt(0)) + n.substring(1);
-        String msg = home ? nice + " (" + q + ") bekerült ide: " + place
-            : had ? nice + " már a listán volt, " + q + " hozzáadva"
-            : nice + " (" + q + ") felkerült a listára";
+        String amount = none ? "" : " (" + q + ")";
+        String msg = home ? nice + amount + " bekerült ide: " + place
+            : had ? nice + " már a listán volt" + (none ? "" : ", " + q + " hozzáadva")
+            : nice + amount + " felkerült a listára";
         // az ablak nyitva marad: jöhet a következő tétel
         show(msg, OK);
         name.setText("");
@@ -203,7 +234,7 @@ public class QuickAddActivity extends Activity {
             TextView c = text(values[i], 15, INK);
             c.setGravity(Gravity.CENTER);
             c.setMinHeight(dp(44));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1);
             if (i % 3 != 0) lp.setMarginStart(dp(8));
             final String v = values[i];
             final int idx = i;

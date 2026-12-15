@@ -51,7 +51,7 @@
 |---|---|
 | 📖 **Receptek** | Írd be kézzel, másold be szövegként, vagy add meg egy receptoldal linkjét: az app kiszedi belőle a hozzávalókat, a lépéseket és a képet. |
 | 🏠 **Itthon** | Mi van a hűtőben, a kamrában, a polcon? Mennyiség (vagy csak annyi, hogy „van”), lejárat, kedvencek, saját csoportok. A háztartási dolgok külön lapon vannak. |
-| 🔤 **Szókincs** | Gépelés közben javasolja az alapanyagok nevét, elírásnál is. Új szót egy koppintással megjegyez, a Beállításokban kereshető és módosítható. |
+| 🔤 **Szókincs** | Gépelés közben javasolja az alapanyagok nevét, elírásnál is. Új szót egy koppintással megjegyez, a Beállításokban kereshető és módosítható. Ha kijavítasz egy nevet, a receptekben, Itthon és a Listán is átírja. |
 | 🛒 **Bevásárlólista** | Részlegek szerint rendezve. Amit kipipálsz, rögtön bekerül az otthoni készletbe. |
 | 🔁 **Mindig legyen itthon** | Adj meg egy legkisebb mennyiséget, és ha az alá fogy, a tétel magától felkerül a listára. |
 | ⭐ **Mit főzzek?** | Megmutatja, mit tudsz most azonnal megfőzni, és mihez hiányzik csak egy-két dolog. |
@@ -59,7 +59,7 @@
 | ✅ **Megfőztem** | Levonja a készletből, amit elhasználtál, és vissza is vonható. |
 | ⏱️ **Időzítők** | Több is futhat egyszerre, tekerővel állítható, és néma módban is csenget. A receptek lépéseiből is indítható. |
 | ⚖️ **Átváltó** | Gramm, deka, deciliter, darab: átszámolja, darabsúllyal is. |
-| 📱 **Widget** | A lista a kezdőképernyőn, gyors hozzáadással, az app megnyitása nélkül. |
+| 📱 **Widget** | A lista a kezdőképernyőn, gyors hozzáadással és névjavaslatokkal, az app megnyitása nélkül. |
 | 💾 **Mentés** | Havonta magától egy általad választott fájlba, és egy fájlban átvihető másik telefonra. |
 
 ---

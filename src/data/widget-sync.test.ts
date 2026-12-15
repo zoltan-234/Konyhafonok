@@ -12,7 +12,7 @@ const row = async (name: string) => (await listItems(d)).find((x) => x.name === 
 
 test('összefoglaló: csak a nem kész tételek', () => {
   const it = (name: string, done: boolean) => ({ name, done }) as ListItem
-  expect(widgetSummary([it('Tej', false), it('Vaj', true), it('Sajt', false)])).toEqual({ count: 2, names: ['Tej', 'Sajt'] })
+  expect(widgetSummary([it('Tej', false), it('Vaj', true), it('Sajt', false)], ['Alma'])).toEqual({ count: 2, names: ['Tej', 'Sajt'], words: ['Alma'] })
 })
 
 test('widgetről a listára: összeadás és forrás', async () => {
@@ -65,4 +65,11 @@ test('a rossz mennyiségű tétel nem akasztja el a mögötte állókat', async 
   const q = [{ mode: 'itthon', name: 'bors', qty: '0,001 kg' }, { mode: 'lista', name: 'só', qty: '0,001 kg' }, { mode: 'itthon', name: 'sajt', qty: '20 dkg' }] as const
   expect(await importQueue(d, [...q])).toEqual({ done: 3, failed: ['bors 0,001 kg', 'só 0,001 kg'] })
   expect((await d.pantry.toArray()).map((p) => p.name)).toEqual(['Sajt'])
+})
+
+test('widgetről „nincs mennyiség”: Itthon „van”, a listán mennyiség nélkül', async () => {
+  const r = await importQueue(d, [{ mode: 'itthon', name: 'só', qty: 'van', place: 'Kamra' }, { mode: 'lista', name: 'bors', qty: 'van' }, { mode: 'lista', name: ' ', qty: 'van' }])
+  expect(r.done).toBe(3)
+  expect(await d.pantry.toArray()).toMatchObject([{ name: 'Só', qty: 1, unit: 'van' }])
+  expect(await listItems(d)).toMatchObject([{ name: 'Bors', qty: 1, unit: 'van' }])
 })
