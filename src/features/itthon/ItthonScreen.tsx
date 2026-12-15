@@ -3,14 +3,15 @@ import { useCallback, useState } from 'react'
 import { db as defaultDb, type AppDb, type Kind, type PantryItem } from '../../data/db'
 import { deleteGroup, listGroups, restoreGroup, saveGroup, toggleInGroup } from '../../data/groups'
 import { addToList, removeFromListByName, restoreListItems } from '../../data/list'
-import { addPantry, changeQty, deletePantry, listPantry, restorePantry, setExp, setKind, setMin, stepMin, toggleFav, toggleTag } from '../../data/pantry'
+import { addPantry, changeQty, deletePantry, listPantry, restorePantry, setAmount, setExp, setKind, setMin, stepMin, toggleFav, toggleTag } from '../../data/pantry'
 import { DEFAULT_EXP_DAYS, getSetting } from '../../data/settings'
 import { todayIso } from '../../domain/dates'
 import { fmtNum, normalize } from '../../domain/format'
 import { restockQty } from '../../domain/restock'
 import { TAGS, type Tag } from '../../domain/tags'
-import { stepFor } from '../../domain/units'
+import { stepFor, type Unit } from '../../domain/units'
 import { Chip } from '../../ui/Chip'
+import { useWords } from '../../ui/useWords'
 import { Toast, useToast } from '../../ui/Toast'
 import { AddItemSheet } from './AddItemSheet'
 import { ExpiryNote } from './ExpiryNote'
@@ -43,6 +44,7 @@ export function ItthonScreen({ db = defaultDb, today = todayIso() }: { db?: AppD
   const [groupDraft, setGroupDraft] = useState<GroupDraft | null>(null)
   const { toast, say } = useToast()
   const floatOn = useFloat()
+  const dict = useWords(db)
 
   const group = typeof sel === 'object' ? groups.find((g) => g.id === sel.groupId) : undefined
   const filter: Filter = typeof sel === 'object' ? (group ? { group } : 'Mind') : sel
@@ -57,7 +59,7 @@ export function ItthonScreen({ db = defaultDb, today = todayIso() }: { db?: AppD
     setSheet({ name: hasQ ? q.trim() : '', tag: typeof sel === 'string' && (TAGS as readonly string[]).includes(sel) ? (sel as Tag) : kind === 'haztartas' ? 'Szekrény' : 'Hűtő' })
   }
 
-  const restockMsg = (i: PantryItem) => `${i.name}: kevesebb van itthon, mint ${fmtNum(i.min!)} ${i.unit}, felírtam a listára`
+  const restockMsg = (i: PantryItem) => i.unit === 'van' ? `${i.name} elfogyott, felírtam a listára` : `${i.name}: kevesebb van itthon, mint ${fmtNum(i.min!)} ${i.unit}, felírtam a listára`
 
   // egyszerre egy sor lehet elhúzva (a kuka látszik)
   const [swiped, setSwiped] = useState<string | null>(null)
@@ -71,6 +73,11 @@ export function ItthonScreen({ db = defaultDb, today = todayIso() }: { db?: AppD
     const r = await changeQty(db, item.id, delta)
     if (r.listed) say(restockMsg(r.item))
     else if (r.ranOut) say(`${r.item.name} elfogyott`)
+  }
+
+  async function amount(item: PantryItem, qty: number, unit: Unit) {
+    const r = await setAmount(db, item.id, qty, unit)
+    if (r.listed) say(restockMsg(r.item))
   }
 
   async function toggleList(i: PantryItem) {
@@ -250,6 +257,7 @@ export function ItthonScreen({ db = defaultDb, today = todayIso() }: { db?: AppD
       <Toast toast={toast} />
       {sheet && (
         <AddItemSheet
+          {...dict}
           initialName={sheet.name} initialTag={sheet.tag} say={say}
           onAdd={(input) => addPantry(db, { ...input, kind })} learnedPlace={learnedPlace} onSaveWeight={(n, g) => setWeight(db, n, g)}
           onClose={() => setSheet(null)}
@@ -260,6 +268,7 @@ export function ItthonScreen({ db = defaultDb, today = todayIso() }: { db?: AppD
         <ItemDetailsSheet
           item={details} groups={groups} today={today} expDays={expDays}
           onFav={() => void toggleFav(db, details.id)}
+          onAmount={(qty, unit) => void amount(details, qty, unit)}
           onMin={(m) => void onMin(details, m)}
           onMinStep={(dl) => void onMin(details, undefined, dl)}
           onExp={(e) => { void setExp(db, details.id, e); setNoteOff(false) }}

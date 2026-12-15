@@ -1,12 +1,14 @@
 import { round2 } from './format'
 
-export type Unit = 'g' | 'dkg' | 'kg' | 'ml' | 'dl' | 'l' | 'tk' | 'ek' | 'bögre' | 'db' | 'csomag' | 'tasak' | 'gerezd'
-export type Dim = 'mass' | 'volume' | 'db' | 'csomag' | 'tasak' | 'gerezd'
+/** a „van” ismeretlen mennyiség: 1 = van itthon, 0 = elfogyott; szövegből nem olvasható, ezért nincs a UNITS-ban */
+export type Unit = 'van' | 'g' | 'dkg' | 'kg' | 'ml' | 'dl' | 'l' | 'tk' | 'ek' | 'bögre' | 'db' | 'csomag' | 'tasak' | 'gerezd'
+export type Dim = 'van' | 'mass' | 'volume' | 'db' | 'csomag' | 'tasak' | 'gerezd'
 export type Qty = { q: number; u: Unit }
 
-export const UNITS: Unit[] = ['g', 'dkg', 'kg', 'ml', 'dl', 'l', 'tk', 'ek', 'bögre', 'db', 'csomag', 'tasak', 'gerezd']
+export const UNITS: Unit[] = ['db', 'g', 'dkg', 'kg', 'ml', 'dl', 'l', 'ek', 'tk', 'bögre', 'csomag', 'tasak', 'gerezd']
 
 const DEF: Record<Unit, { dim: Dim; f: number }> = {
+  van: { dim: 'van', f: 1 },
   g: { dim: 'mass', f: 1 }, dkg: { dim: 'mass', f: 10 }, kg: { dim: 'mass', f: 1000 },
   ml: { dim: 'volume', f: 1 }, dl: { dim: 'volume', f: 100 }, l: { dim: 'volume', f: 1000 },
   tk: { dim: 'volume', f: 5 }, ek: { dim: 'volume', f: 15 }, bögre: { dim: 'volume', f: 250 },
@@ -38,6 +40,7 @@ export function addQty(a: Qty, b: Qty): Qty | null {
   if (!canConvert(a.u, b.u)) return null
   if (SPOON.has(a.u) && SPOON.has(b.u)) return { q: round2(a.q + (b.q * DEF[b.u].f) / DEF[a.u].f), u: a.u }
   const dim = DEF[a.u].dim
+  if (dim === 'van') return a
   if (dim !== 'mass' && dim !== 'volume') return { q: round2(a.q + b.q), u: a.u }
   return best(a.q * DEF[a.u].f + b.q * DEF[b.u].f, dim === 'mass' ? 'g' : 'ml')
 }

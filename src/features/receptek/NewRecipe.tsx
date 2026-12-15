@@ -3,7 +3,7 @@ import type { AppDb, Recipe } from '../../data/db'
 import { saveRecipe } from '../../data/recipes'
 import { DEFAULT_SERVINGS, getSetting } from '../../data/settings'
 import { CATEGORIES, type Category } from '../../domain/categories'
-import { fmtIngQty, parseQtyText, parseRecipe, pieceHint } from '../../domain/recipe-text'
+import { parseRecipe } from '../../domain/recipe-text'
 import { Capacitor } from '@capacitor/core'
 import { resizeImage, takePhoto } from '../../platform/photo'
 import { fetchImage as webFetchImage, fetchPage as webFetchPage } from '../../platform/web'
@@ -13,16 +13,15 @@ import { Toast, useToast } from '../../ui/Toast'
 import { FLOAT_PAD, useFloat } from '../../ui/float'
 import { loadWeights } from '../../data/weights'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { dashedBtn, delBtn, minutesOf, saveErrorText, StepsEditor, useBlobUrl } from './RecipeEditor'
+import { IngredientRows, newRow, qtyText, toRows, type Row } from './IngredientRows'
+import { minutesOf, saveErrorText, StepsEditor, useBlobUrl } from './RecipeEditor'
 
 type Mode = 'hand' | 'paste' | 'link'
-type Row = { key: string; name: string; qtyText: string }
 type Draft = { name: string; servings: number; minutesText: string; category: Category; rows: Row[]; steps: string[]; photo: Blob | null }
 
-const newKey = () => crypto.randomUUID()
 const blank = (servings = DEFAULT_SERVINGS): Draft => ({
   name: '', servings, minutesText: '', category: 'Főétel', photo: null,
-  rows: [0, 1, 2].map(() => ({ key: newKey(), name: '', qtyText: '' })), steps: [''],
+  rows: [newRow(), newRow(), newRow()], steps: [''],
 })
 
 type Props = {
@@ -59,7 +58,6 @@ export function NewRecipe({ db, onClose, onOpen, onDirty, url, fetchPage = webFe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url])
   const set = (p: Partial<Draft>) => setDraft((x) => ({ ...x, ...p }))
-  const setRow = (key: string, p: Partial<Row>) => setDraft((x) => ({ ...x, rows: x.rows.map((r) => (r.key === key ? { ...r, ...p } : r)) }))
 
   function pick(m: Mode) {
     say('')
@@ -93,7 +91,7 @@ export function NewRecipe({ db, onClose, onOpen, onDirty, url, fetchPage = webFe
       }
       setDraft({
         ...blank(), name: r.title, servings: r.servings, minutesText: r.minutes ? String(r.minutes) : '', steps: r.steps, photo,
-        rows: r.ingredients.map((i) => ({ key: newKey(), name: i.name, qtyText: i.qty === null ? '' : fmtIngQty(i) })),
+        rows: toRows(r.ingredients),
       })
       setPulled(u)
       setView('editor')
@@ -108,7 +106,7 @@ export function NewRecipe({ db, onClose, onOpen, onDirty, url, fetchPage = webFe
     if (!r.ingredients.length && !r.steps.length) return say('Ebben nem találtam hozzávalót vagy lépést')
     setDraft({
       ...blank(), name: r.title, servings: r.servings, steps: r.steps,
-      rows: r.ingredients.map((i) => ({ key: newKey(), name: i.name, qtyText: i.qty === null ? '' : fmtIngQty(i) })),
+      rows: toRows(r.ingredients),
     })
     setView('editor')
     say(r.found ? 'Felismerve, nézd át mentés előtt' : 'Nem volt benne adagszám, 4-re állítottam')
@@ -130,7 +128,7 @@ export function NewRecipe({ db, onClose, onOpen, onDirty, url, fetchPage = webFe
   async function doSave(): Promise<boolean> {
     const r = await saveRecipe(db, {
       name: draft.name, category: draft.category, minutes: minutesOf(draft.minutesText), servings: draft.servings,
-      ingredients: draft.rows.map((x) => ({ name: x.name, qtyText: x.qtyText })), steps: draft.steps, photo: draft.photo ?? undefined,
+      ingredients: draft.rows.map((x) => ({ name: x.name, qtyText: qtyText(x) })), steps: draft.steps, photo: draft.photo ?? undefined,
       ...(mode === 'link' && pulled ? { url: pulled } : {}),
     })
     if (!r.ok) { say(saveErrorText(r.error)); return false }
@@ -240,21 +238,7 @@ export function NewRecipe({ db, onClose, onOpen, onDirty, url, fetchPage = webFe
               {CATEGORIES.map((c) => <Chip key={c} label={c} on={c === draft.category} onClick={() => set({ category: c })} />)}
             </div>
             <h2 style={{ margin: '6px 0 0', fontSize: 14, fontWeight: 700 }}>Hozzávalók</h2>
-            {draft.rows.map((x) => {
-              const q = parseQtyText(x.qtyText)
-              const hint = q ? pieceHint({ name: x.name, ...q }, weights) : ''
-              return (
-                <div key={x.key} style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <input className="inp" aria-label="Hozzávaló" placeholder="Hozzávaló" value={x.name} onChange={(e) => setRow(x.key, { name: e.target.value })} style={{ flex: 1, minWidth: 0, height: 42 }} />
-                    <input className="inp" aria-label="Mennyiség" placeholder="pl. 2 db" value={x.qtyText} onChange={(e) => setRow(x.key, { qtyText: e.target.value })} style={{ width: 112, height: 42 }} />
-                    <button type="button" aria-label="Hozzávaló törlése" onClick={() => set({ rows: draft.rows.filter((y) => y.key !== x.key) })} style={{ ...delBtn, width: 38, height: 42 }}>×</button>
-                  </div>
-                  {hint && <div style={{ fontSize: 11.5, color: 'var(--muted)', paddingLeft: 4 }}>{hint}</div>}
-                </div>
-              )
-            })}
-            <button type="button" onClick={() => set({ rows: [...draft.rows, { key: newKey(), name: '', qtyText: '' }] })} style={dashedBtn}>+ Hozzávaló</button>
+            <IngredientRows db={db} rows={draft.rows} onChange={(rows) => set({ rows })} weights={weights} />
             <h2 style={{ margin: '6px 0 0', fontSize: 14, fontWeight: 700 }}>Elkészítés</h2>
             <StepsEditor steps={draft.steps} onChange={(steps) => set({ steps })} label="Lépés" height={66} />
           </>

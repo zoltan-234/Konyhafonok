@@ -6,7 +6,7 @@
 
 **Receptek, kamra, bevásárlólista és heti menü egy helyen – magyarul, fiók nélkül, csak a telefonodon.**
 
-[![Verzió](https://img.shields.io/badge/verzió-1.0.1-1C382D?style=for-the-badge)](https://github.com/zoltan-234/Konyhafonok/releases/latest)
+[![Verzió](https://img.shields.io/badge/verzió-1.1.0-1C382D?style=for-the-badge)](https://github.com/zoltan-234/Konyhafonok/releases/latest)
 [![Android](https://img.shields.io/badge/Android%208+-APK-2F6B4F?style=for-the-badge&logo=android&logoColor=white)](https://github.com/zoltan-234/Konyhafonok/releases/latest/download/Konyhafonok.apk)
 [![Licenc](https://img.shields.io/badge/licenc-PolyForm%20Noncommercial-E8AE4A?style=for-the-badge)](LICENSE)
 
@@ -50,7 +50,8 @@
 | | |
 |---|---|
 | 📖 **Receptek** | Írd be kézzel, másold be szövegként, vagy add meg egy receptoldal linkjét: az app kiszedi belőle a hozzávalókat, a lépéseket és a képet. |
-| 🏠 **Itthon** | Mi van a hűtőben, a kamrában, a polcon? Mennyiség, lejárat, kedvencek, saját csoportok. A háztartási dolgok külön lapon vannak. |
+| 🏠 **Itthon** | Mi van a hűtőben, a kamrában, a polcon? Mennyiség (vagy csak annyi, hogy „van”), lejárat, kedvencek, saját csoportok. A háztartási dolgok külön lapon vannak. |
+| 🔤 **Szókincs** | Gépelés közben javasolja az alapanyagok nevét, elírásnál is. Új szót egy koppintással megjegyez, a Beállításokban kereshető és módosítható. |
 | 🛒 **Bevásárlólista** | Részlegek szerint rendezve. Amit kipipálsz, rögtön bekerül az otthoni készletbe. |
 | 🔁 **Mindig legyen itthon** | Adj meg egy legkisebb mennyiséget, és ha az alá fogy, a tétel magától felkerül a listára. |
 | ⭐ **Mit főzzek?** | Megmutatja, mit tudsz most azonnal megfőzni, és mihez hiányzik csak egy-két dolog. |

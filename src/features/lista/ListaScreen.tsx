@@ -4,9 +4,11 @@ import { db as defaultDb, type AppDb, type ListItem, type PantryItem } from '../
 import { addToList, buyAll, buyItem, clearList, listItems, removeListItems, restoreListItems, setListDept, unbuyItem, updateListItem } from '../../data/list'
 import { DEFAULT_EXP_DAYS, getSetting, getShopOrder, setSetting } from '../../data/settings'
 import { DEPTS, type Dept } from '../../domain/depts'
-import { fmtNum, fmtShortDate } from '../../domain/format'
-import { parseListText, sourcesText } from '../../domain/list-text'
+import { fmtNum, fmtShortDate, nameQty } from '../../domain/format'
+import { listName, parseListText, replaceListName, sourcesText } from '../../domain/list-text'
 import { Chip } from '../../ui/Chip'
+import { NameField } from '../../ui/NameField'
+import { useWords } from '../../ui/useWords'
 import { Toast, useToast } from '../../ui/Toast'
 import { BuySheet, type BuyInput } from './BuySheet'
 import { afterBuyText, listSummary, withHeads } from './list-view'
@@ -23,6 +25,7 @@ export function ListaScreen({ db = defaultDb }: { db?: AppDb; today?: string }) 
   const order = useLiveQuery(() => getShopOrder(db), [db])
   const expDays = useLiveQuery(() => getSetting(db, 'expDays', DEFAULT_EXP_DAYS), [db]) ?? DEFAULT_EXP_DAYS
   const [draft, setDraft] = useState('')
+  const dict = useWords(db)
   const [buy0, setBuy] = useState<{ id: string; home: PantryItem | undefined } | null>(null)
   const [orderOpen, setOrderOpen] = useState(false)
   const [ask, setAsk] = useState<ListItem | null>(null)
@@ -46,8 +49,8 @@ export function ListaScreen({ db = defaultDb }: { db?: AppDb; today?: string }) 
     // ismeretlen tételnél a kérdés doboza jelzi, hogy felkerült; az üzenet eltakarná
     if (!r.known) return say('')
     say(r.kind === 'merged'
-      ? `${r.item.name} már a listán volt, összeadva: ${fmtNum(r.item.qty)} ${r.item.unit}`
-      : `${r.item.name} ${fmtNum(r.item.qty)} ${r.item.unit} a listán`)
+      ? `${r.item.name} már a listán volt${r.item.unit === 'van' ? '' : `, összeadva: ${fmtNum(r.item.qty)} ${r.item.unit}`}`
+      : `${nameQty(r.item.name, r.item.qty, r.item.unit)} a listán`)
   }
 
   async function answer(x: ListItem, dept: Dept) {
@@ -71,7 +74,7 @@ export function ListaScreen({ db = defaultDb }: { db?: AppDb; today?: string }) 
       const r = await buyItem(db, x.id, { qty: x.qty, unit: x.unit, place: x.place, dept: x.dept })
       if (r.kind === 'unitMismatch') { await open(x); return say(afterBuyText(r.existing, x.qty, x.unit).text) }
       if (r.kind === 'needWeight') return setWeightAsk({ x, b: { qty: x.qty, unit: x.unit, place: x.place, dept: x.dept }, name: r.existing.name })
-      say(`${x.name} ${fmtNum(x.qty)} ${x.unit} → ${x.place}`, { label: 'Visszavonás', run: () => void unbuyItem(db, x.id) })
+      say(`${nameQty(x.name, x.qty, x.unit)} → ${x.place}`, { label: 'Visszavonás', run: () => void unbuyItem(db, x.id) })
     } finally {
       // még egy kis ideig zárva: a dupla koppintás második fele ne vegye vissza a frissen megvettet
       setTimeout(() => busy.current.delete(x.id), 400)
@@ -90,13 +93,13 @@ export function ListaScreen({ db = defaultDb }: { db?: AppDb; today?: string }) 
     if (r.kind === 'unitMismatch') return say(afterBuyText(r.existing, b.qty, b.unit).text)
     if (r.kind === 'needWeight') return setWeightAsk({ x, b, name: r.existing.name })
     setBuy(null)
-    say(`${x.name} ${fmtNum(b.qty)} ${b.unit} → ${b.place}${b.exp ? ` · lejár: ${fmtShortDate(b.exp)}` : ''}`)
+    say(`${nameQty(x.name, b.qty, b.unit)} → ${b.place}${b.exp ? ` · lejár: ${fmtShortDate(b.exp)}` : ''}`)
   }
 
   async function keep(x: ListItem, b: BuyInput) {
     await updateListItem(db, x.id, b)
     setBuy(null)
-    say(`${x.name}: ${fmtNum(b.qty)} ${b.unit} a listán`)
+    say(`${x.name}: ${b.unit === 'van' ? 'mennyiség nélkül' : `${fmtNum(b.qty)} ${b.unit}`} a listán`)
   }
 
   async function remove(x: ListItem) {
@@ -141,10 +144,9 @@ export function ListaScreen({ db = defaultDb }: { db?: AppDb; today?: string }) 
           </button>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <input
-            className="inp" aria-label="Új tétel" placeholder="Mit kell venni? pl. tej 2 l" value={draft} enterKeyHint="done"
-            onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void add() }}
-            style={{ flex: 1, minWidth: 0, height: 48, borderRadius: 14, padding: '0 14px', fontSize: 14 }}
+          <NameField
+            label="Új tétel" placeholder="Mit kell venni? pl. tej 2 l" value={draft} onChange={setDraft} onEnter={() => void add()}
+            {...dict} nameOf={listName} replace={replaceListName} height={48} style={{ borderRadius: 14, padding: '0 14px' }}
           />
           <button
             type="button" aria-label="Hozzáadás" onClick={() => void add()}
@@ -190,7 +192,7 @@ export function ListaScreen({ db = defaultDb }: { db?: AppDb; today?: string }) 
                   <div className="name" style={{ fontSize: 15, fontWeight: 600, textDecoration: x.done ? 'line-through' : 'none' }}>{x.name}</div>
                   {sub && <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 1 }}>{sub}</div>}
                 </div>
-                <span style={{ color: '#4B5751', font: '600 13px var(--font-body)', whiteSpace: 'nowrap' }}>{fmtNum(q.qty)} {q.unit}</span>
+                <span style={{ color: '#4B5751', font: '600 13px var(--font-body)', whiteSpace: 'nowrap' }}>{q.unit === 'van' ? '' : `${fmtNum(q.qty)} ${q.unit}`}</span>
                 <span style={{ fontSize: 11, fontWeight: 600, padding: '3px 8px', borderRadius: 6, background: tagBg, color: tagFg, whiteSpace: 'nowrap' }}>
                   {x.done ? `→ ${x.bought?.place ?? x.place}` : x.sources[0]?.label ?? 'kézi'}
                 </span>

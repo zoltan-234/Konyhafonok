@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, requestPersist } from './data/db'
 import { saveToTarget } from './data/backup'
 import { listItems } from './data/list'
+import { seedWords } from './data/words'
 import { DEFAULT_BACKUP, getSetting, type BackupSetting } from './data/settings'
 import { backupDue } from './domain/backup-due'
 import { todayIso } from './domain/dates'
@@ -35,7 +36,7 @@ export default function App({ getNow = Date.now }: { getNow?: () => number }) {
   const [tab, setTab] = useState<Tab>('itthon')
   const [tool, setTool] = useState<Tool | null>(null)
   const [lift, setLift] = useState(0)
-  useEffect(() => { void requestPersist() }, [])
+  useEffect(() => { void requestPersist(); void seedWords(db) }, [])
   const { toast, say } = useToast()
   // megnyitáskor (és a háttérből visszatérve): előbb a widget sorának átvétele,
   // aztán a havi mentés, ha ebben a hónapban még nem volt (hiba csak a beállításba)

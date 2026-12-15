@@ -1,7 +1,8 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { makeBackup } from '../../data/backup'
 import { openDb, type AppDb } from '../../data/db'
+import { addWord, listWords } from '../../data/words'
 import { addPantry } from '../../data/pantry'
 import { DEFAULT_BACKUP, getSetting, setSetting, type BackupSetting } from '../../data/settings'
 import { handleBack } from '../../platform/back'
@@ -212,4 +213,30 @@ test('a fő oldal sora jelzi a sikertelen mentést', async () => {
   await setSetting(d, 'backup', { auto: true, uri: 'u', name: 'x.zip', error: 'Nem sikerült menteni ide: x.zip. Válassz új helyet.' })
   render(<BeallitasokScreen db={d} onBack={onBack} today={TODAY} />)
   expect(await screen.findByText(/Nem sikerült menteni/)).toBeInTheDocument()
+})
+
+test('Szókincs: keresés, felvétel, módosítás, törlés visszavonással', async () => {
+  const user = userEvent.setup()
+  await addWord(d, 'Krumli'); await addWord(d, 'Alma')
+  render(<BeallitasokScreen db={d} onBack={onBack} />)
+  await user.click(await screen.findByRole('button', { name: 'Szókincs' }))
+  const find = await screen.findByLabelText('Keresés a szókincsben')
+  await user.type(find, 'kru')
+  expect(screen.queryByText('Alma')).toBeNull()
+  await user.click(screen.getByRole('button', { name: /^Krumli/ }))
+  await user.clear(screen.getByLabelText('Szó')); await user.type(screen.getByLabelText('Szó'), 'alma')
+  await user.click(screen.getByRole('button', { name: 'Mentés' }))
+  expect(await screen.findByText('Alma már benne van a szókincsben')).toBeVisible()
+  await user.clear(screen.getByLabelText('Szó')); await user.type(screen.getByLabelText('Szó'), 'krumpli')
+  await user.click(within(screen.getByRole('group', { name: 'Részleg' })).getByRole('button', { name: 'Zöldség' }))
+  await user.click(screen.getByRole('button', { name: 'Mentés' }))
+  expect(await screen.findByText('Krumpli elmentve')).toBeVisible()
+  await user.click(await screen.findByRole('button', { name: /^Krumpli/ }))
+  await user.click(screen.getByRole('button', { name: 'Törlés' }))
+  await waitFor(async () => expect((await listWords(d)).map((w) => w.name)).toEqual(['Alma']))
+  await user.click(screen.getByRole('button', { name: 'Visszavonás' }))
+  await waitFor(async () => expect(await listWords(d)).toContainEqual({ nameKey: 'krumpli', name: 'Krumpli', dept: 'Zöldség' }))
+  await user.clear(find); await user.type(find, 'mangó')
+  await user.click(screen.getByRole('button', { name: '+ Felveszem: Mangó' }))
+  expect(await screen.findByRole('button', { name: /^Mangó/ })).toBeVisible()
 })

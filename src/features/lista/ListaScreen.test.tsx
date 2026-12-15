@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { openDb, type AppDb } from '../../data/db'
 import { addToList, listItems } from '../../data/list'
+import { addWord } from '../../data/words'
 import { addPantry, listPantry } from '../../data/pantry'
 import { guessFor } from '../../data/learned'
 import { ListaScreen } from './ListaScreen'
@@ -62,7 +63,8 @@ test('megvétel egységváltással és lejárattal, majd pipa vissza', async () 
   expect(buy().getByText('A listán: 2,5 l')).toBeVisible()
   expect(buy().getByText('Itthon most 1 l → utána 3,5 l lesz')).toBeVisible()
   expect(buy().getByRole('button', { name: 'Hűtő' })).toHaveAttribute('aria-pressed', 'true')
-  await user.click(buy().getByRole('button', { name: 'dl' }))
+  await user.click(screen.getByRole('button', { name: /^Mértékegység: / }))
+  await user.click(screen.getByRole('button', { name: 'dl' }))
   expect(buy().getByText('25')).toBeVisible()
   expect(buy().getByText('nem kötelező, üresen nem figyeli')).toBeVisible()
   await user.type(buy().getByLabelText('Lejárati dátum'), '2026-12-15')
@@ -259,4 +261,28 @@ test('karika: a vétel utáni gyors második koppintás nem veszi vissza', async
   await new Promise((r) => setTimeout(r, 100))
   expect(rowOf('Tej').getByRole('button', { name: 'Megvettem' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.queryByText('Tej visszakerült a listára')).toBeNull()
+})
+
+test('nincs mennyiség a listán: nem ír ki mennyiséget, megvéve „van” lesz', async () => {
+  await addToList(d, { name: 'Só', qty: 1, unit: 'tasak', source: { kind: 'kézi', label: 'kézi', qty: 1, unit: 'tasak' } })
+  const user = userEvent.setup()
+  render(<ListaScreen db={d} />)
+  await user.click((await screen.findByText('Só')).closest('.row')!.querySelector('[aria-label="Szerkesztés"]')!)
+  await user.click(await screen.findByRole('button', { name: 'Mértékegység: tasak' }))
+  await user.click(screen.getByRole('button', { name: 'nincs mennyiség' }))
+  expect(screen.getByText('Itthon még nincs ilyen → utána van lesz')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Csak a mennyiséget írom át' }))
+  expect(await screen.findByText('Só: mennyiség nélkül a listán')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Megvettem' }))
+  expect(await screen.findByText('Só → Kamra')).toBeVisible()
+  expect((await listPantry(d))[0]).toMatchObject({ qty: 1, unit: 'van' })
+})
+
+test('javaslat a listán: a beírt mennyiség megmarad', async () => {
+  await addWord(d, 'Krumpli')
+  const user = userEvent.setup()
+  render(<ListaScreen db={d} />)
+  await user.type(screen.getByLabelText('Új tétel'), 'krumli 2 kg')
+  await user.click(await screen.findByRole('button', { name: 'Krumpli' }))
+  expect(screen.getByLabelText('Új tétel')).toHaveValue('Krumpli 2 kg')
 })

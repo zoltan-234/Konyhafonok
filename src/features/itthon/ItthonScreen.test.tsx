@@ -5,6 +5,7 @@ import { openDb, type AppDb } from '../../data/db'
 import { addPantry, listPantry, setExp } from '../../data/pantry'
 import { listItems } from '../../data/list'
 import { guessFor, learn } from '../../data/learned'
+import { addWord, listWords } from '../../data/words'
 import { ItthonScreen } from './ItthonScreen'
 
 let d: AppDb
@@ -22,6 +23,10 @@ async function setup() {
   return user
 }
 const sheet = () => within(screen.getByRole('dialog', { name: 'Mi van itthon?' }))
+const unit = async (user: ReturnType<typeof userEvent.setup>, u: string) => {
+  await user.click(screen.getByRole('button', { name: /^Mértékegység: / }))
+  await user.click(within(screen.getByRole('group', { name: 'Mértékegység' })).getByRole('button', { name: u }))
+}
 
 test('felvétel tizedesvesszővel', async () => {
   const user = await setup()
@@ -29,7 +34,7 @@ test('felvétel tizedesvesszővel', async () => {
   await user.type(screen.getByLabelText('Alapanyag neve'), 'tej')
   await user.clear(screen.getByLabelText('Mennyiség'))
   await user.type(screen.getByLabelText('Mennyiség'), '0,5')
-  await user.click(sheet().getByRole('button', { name: 'l' }))
+  await unit(user, 'l')
   await user.click(sheet().getByRole('button', { name: 'Tejtermék' }))
   await user.click(sheet().getByRole('button', { name: 'Felvétel' }))
   expect(await screen.findByText('Tej felvéve: Tejtermék')).toBeVisible()
@@ -43,7 +48,7 @@ test('meglévőhöz adja', async () => {
   await user.type(screen.getByLabelText('Alapanyag neve'), 'tojás')
   await user.clear(screen.getByLabelText('Mennyiség'))
   await user.type(screen.getByLabelText('Mennyiség'), '10')
-  await user.click(sheet().getByRole('button', { name: 'db' }))
+  await unit(user, 'db')
   await user.click(sheet().getByRole('button', { name: 'Felvétel' }))
   expect(await screen.findByText('Tojás már volt, hozzáadtam')).toBeVisible()
   expect(await screen.findByText('20 db')).toBeVisible()
@@ -53,7 +58,7 @@ test('nem váltható egység: szól és nyitva marad', async () => {
   const user = await setup()
   await user.click(screen.getByRole('button', { name: 'Alapanyag hozzáadása' }))
   await user.type(screen.getByLabelText('Alapanyag neve'), 'tojas')
-  await user.click(sheet().getByRole('button', { name: 'l' }))
+  await unit(user, 'l')
   await user.click(sheet().getByRole('button', { name: 'Felvétel' }))
   expect(await screen.findByText('Tojás már szerepel, db-ban vezeted. Válaszd azt az egységet.')).toBeVisible()
   expect(screen.getByRole('dialog')).toBeVisible()
@@ -63,7 +68,7 @@ test('darabban vezetett tételhez kilóban: megkérdezi a darabsúlyt, utána ho
   const user = await setup()
   await user.click(screen.getByRole('button', { name: 'Alapanyag hozzáadása' }))
   await user.type(screen.getByLabelText('Alapanyag neve'), 'tojas')
-  await user.click(sheet().getByRole('button', { name: 'kg' }))
+  await unit(user, 'kg')
   await user.click(sheet().getByRole('button', { name: 'Felvétel' }))
   const w = within(await screen.findByRole('dialog', { name: 'Hány dkg 1 db Tojás?' }))
   await user.type(w.getByLabelText('Darabsúly dkg-ban'), '6')
@@ -122,7 +127,7 @@ test('a Fűszer címke tasakra állítja az egységet', async () => {
   const user = await setup()
   await user.click(screen.getByRole('button', { name: 'Alapanyag hozzáadása' }))
   await user.click(sheet().getByRole('button', { name: 'Fűszer' }))
-  expect(sheet().getByRole('button', { name: 'tasak' })).toHaveAttribute('aria-pressed', 'true')
+  expect(sheet().getByRole('button', { name: 'Mértékegység: tasak' })).toBeVisible()
 })
 
 test('kiválasztott szűrővel nyílik a felvétel, Enterrel is felvesz', async () => {
@@ -429,4 +434,46 @@ test('az eltolás nem a .row elemen van (annak belépő animációja felülírn�
   const moved = [...(screen.getByText('Tojás').closest('[data-testid="pantry-swipe"]') as HTMLElement).querySelectorAll<HTMLElement>('*')].find((x) => x.style.transform)
   expect(moved).toBeDefined()
   expect(moved!.classList.contains('row')).toBe(false)
+})
+
+test('nincs mennyiség: „van” látszik, a − elfogyottra teszi, a + vissza', async () => {
+  const user = await setup()
+  await user.click(screen.getByRole('button', { name: 'Alapanyag hozzáadása' }))
+  await user.type(screen.getByLabelText('Alapanyag neve'), 'só')
+  await unit(user, 'nincs mennyiség')
+  expect(screen.queryByLabelText('Mennyiség')).toBeNull()
+  await user.click(sheet().getByRole('button', { name: 'Fűszer' }))
+  await user.click(sheet().getByRole('button', { name: 'Felvétel' }))
+  expect(await screen.findByText('van')).toBeVisible()
+  const row = within(screen.getByText('Só').closest('.row') as HTMLElement)
+  await user.click(row.getByRole('button', { name: 'Kevesebb' }))
+  expect(await row.findByText('elfogyott')).toBeVisible()
+  await user.click(row.getByRole('button', { name: 'Több' }))
+  expect(await row.findByText('van')).toBeVisible()
+})
+
+test('a részletekben átírható a mennyiség és az egység', async () => {
+  const user = await setup()
+  await user.click(screen.getByRole('button', { name: 'Tojás részletei' }))
+  await user.clear(screen.getByLabelText('Mennyiség')); await user.type(screen.getByLabelText('Mennyiség'), '7{Enter}')
+  expect(await screen.findByText('7 db')).toBeVisible()
+  await unit(user, 'nincs mennyiség')
+  expect(await screen.findByText('van')).toBeVisible()
+  expect((await listPantry(d)).find((p) => p.name === 'Tojás')).toMatchObject({ qty: 1, unit: 'van' })
+})
+
+test('szókincs: elírt névre javasol, az ismeretlent a ⊕ megjegyzi', async () => {
+  await addWord(d, 'Krumpli')
+  const user = await setup()
+  await user.click(screen.getByRole('button', { name: 'Alapanyag hozzáadása' }))
+  const name = screen.getByLabelText('Alapanyag neve')
+  await user.type(name, 'krumli')
+  await user.click(await screen.findByRole('button', { name: 'Krumpli' }))
+  expect(name).toHaveValue('Krumpli')
+  expect(screen.queryByRole('group', { name: 'Javaslatok' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Megjegyzem/ })).toBeNull()
+  await user.clear(name); await user.type(name, 'mangó')
+  await user.click(screen.getByRole('button', { name: 'Megjegyzem a szókincsbe: Mangó' }))
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^Megjegyzem/ })).toBeNull())
+  expect((await listWords(d)).map((w) => w.name)).toEqual(['Krumpli', 'Mangó'])
 })

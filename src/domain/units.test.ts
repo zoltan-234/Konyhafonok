@@ -23,7 +23,7 @@ test('összeadás', () => {
 
 test('lépésköz és sorrend', () => {
   expect(stepFor('kg')).toBe(0.5); expect(stepFor('tasak')).toBe(1); expect(stepFor('g')).toBe(50); expect(stepFor('ml')).toBe(100)
-  expect(UNITS).toEqual(['g', 'dkg', 'kg', 'ml', 'dl', 'l', 'tk', 'ek', 'bögre', 'db', 'csomag', 'tasak', 'gerezd'])
+  expect(UNITS).toEqual(['db', 'g', 'dkg', 'kg', 'ml', 'dl', 'l', 'ek', 'tk', 'bögre', 'csomag', 'tasak', 'gerezd'])
 })
 
 test('toldalék: kg-ban, l-ben, bögrében', () => {

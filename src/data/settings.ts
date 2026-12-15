@@ -2,7 +2,7 @@ import { DEPTS, type Dept } from '../domain/depts'
 import type { BackupInfo } from './backup'
 import type { AppDb, Meal } from './db'
 
-export type SettingKey = 'shopOrder' | 'expDays' | 'servings' | 'meals' | 'beep' | 'wake' | 'backup'
+export type SettingKey = 'shopOrder' | 'expDays' | 'servings' | 'meals' | 'beep' | 'wake' | 'backup' | 'words'
 export const DEFAULT_EXP_DAYS = 3
 export const DEFAULT_SERVINGS = 4
 export const DEFAULT_MEALS: Meal[] = ['e', 'v']

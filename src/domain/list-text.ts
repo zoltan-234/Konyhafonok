@@ -1,6 +1,6 @@
 import type { Source } from '../data/db'
 import type { Dept } from './depts'
-import { capitalize, fmtNum, normalize, parseNum, round2 } from './format'
+import { capitalize, fmtNum, nameQty, normalize, parseNum, round2 } from './format'
 import type { Tag } from './tags'
 import { UNITS, type Unit } from './units'
 
@@ -32,6 +32,19 @@ export function parseListText(s: string): Parsed {
   return { name: capitalize(words.join(' ')), qty, unit }
 }
 
+/** A listaszöveg név része: „krumli 2 kg” → „Krumli”. */
+export function listName(text: string): string {
+  const p = parseListText(text)
+  return 'error' in p ? '' : p.name
+}
+
+/** A név cseréje, a beírt mennyiség marad: „krumli 2 kg” + Krumpli → „Krumpli 2 kg”. */
+export function replaceListName(text: string, word: string): string {
+  const p = parseListText(text)
+  if ('error' in p || normalize(p.name) === normalize(text)) return word
+  return `${word} ${fmtNum(p.qty)}${p.unit ? ` ${p.unit}` : ''}`
+}
+
 // az első találat nyer; ékezet nélküli, kisbetűs névre illeszt
 const KNOWN: [RegExp, Dept, Tag][] = [
   // elöl áll, különben pl. a „vízkőoldó” a „viz” miatt ital lenne
@@ -58,5 +71,5 @@ export const defaultListUnit = (dept: Dept): Unit => (dept === 'Fűszer' ? 'tasa
 
 /** „widget 2 l + kézi 5 dl”; egy forrásnál üres. */
 export function sourcesText(s: Source[]): string {
-  return s.length < 2 ? '' : s.map((x) => `${x.label} ${fmtNum(x.qty)} ${x.unit}`).join(' + ')
+  return s.length < 2 ? '' : s.map((x) => nameQty(x.label, x.qty, x.unit)).join(' + ')
 }

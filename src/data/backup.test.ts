@@ -10,6 +10,7 @@ import { addPantry } from './pantry'
 import { saveRecipe } from './recipes'
 import { setSetting } from './settings'
 import { setWeight } from './weights'
+import { listWords, seedWords } from './words'
 
 let d: AppDb, e: AppDb
 // a jsdom Blobját a fake-indexeddb nem tudja klónozni (sima objektum lesz belőle), a Node sajátját igen
@@ -29,6 +30,7 @@ test('oda-vissza: minden adat és fotó visszajön', async () => {
   await addToList(d, { name: 'Tej', qty: 1, unit: 'l', source: { kind: 'kézi', label: 'kézi', qty: 1, unit: 'l' } })
   await setSlot(d, '2026-12-07', 'e', r.id)
   await saveMenu(d, 'Első hét', '2026-12-07')
+  await seedWords(d)
   await setWeight(d, 'krumpli', 250)
   await setSetting(d, 'expDays', 5)
   await setSetting(d, 'backup', { auto: true, uri: 'regi' })
@@ -52,7 +54,7 @@ test('idegen és hibás fájl', () => {
   expect(readBackup(json({ app: 'mas', format: 1 }))).toEqual({ error: 'notOurs' })
   expect(readBackup(zipSync({ 'data.json': strToU8('{nem json') }))).toEqual({ error: 'broken' })
   const tables = Object.fromEntries([...TABLES, 'settings'].map((t) => [t, []]))
-  expect(readBackup(json({ app: 'recept-app', format: 2, createdAt: '2026-12-13', tables }))).toEqual({ error: 'newer' })
+  expect(readBackup(json({ app: 'recept-app', format: 3, createdAt: '2026-12-13', tables }))).toEqual({ error: 'newer' })
   expect(readBackup(json({ app: 'recept-app', format: 1, createdAt: '2026-12-13', tables: { ...tables, recipes: 'x' } }))).toEqual({ error: 'broken' })
   const withPhoto = { ...tables, recipes: [{ id: 'a', name: 'A', photoId: 'p1' }] }
   expect(readBackup(json({ app: 'recept-app', format: 1, createdAt: '2026-12-13', tables: withPhoto }))).toEqual({ error: 'broken' })
@@ -102,4 +104,10 @@ test('minden mentésből helyi másolat is készül, három hónap körben; ha a
   const s = (await d.settings.get('backup'))!.value as { last: { createdAt: string }; error?: string }
   expect(s.last.createdAt).toBe('2027-04-01')
   expect(s.error).toBe('A fő mentés kész, de a helyi másolat nem sikerült.')
+})
+
+test('a szókincs előtti mentés betöltése után is vannak induló szavak', async () => {
+  await setWeight(d, 'krumpli', 250)
+  await restoreBackup(e, ok(readBackup(await makeBackup(d, '2026-12-13'))))
+  expect((await listWords(e)).find((w) => w.nameKey === 'krumpli')).toEqual({ nameKey: 'krumpli', name: 'Krumpli', dept: 'Zöldség', gPerDb: 250 })
 })

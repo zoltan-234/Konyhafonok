@@ -6,7 +6,7 @@ import { addMissingToList, dropRef, listedRefs, recipeRef } from '../../data/lis
 import { listPantry } from '../../data/pantry'
 import { deleteRecipe, getRecipe, restoreRecipe, saveRecipe, setNote, type DeletedRecipe } from '../../data/recipes'
 import { todayIso } from '../../domain/dates'
-import { capitalize, fmtNum, fmtShortDate, normalize } from '../../domain/format'
+import { capitalize, fmtQty, fmtShortDate, normalize } from '../../domain/format'
 import { fmtIngQty } from '../../domain/recipe-text'
 import { ingredientStock, missingItems, scaleQty, type MissingItem } from '../../domain/recipe-stock'
 import { addTimer, listTimers } from '../../data/timers'
@@ -21,24 +21,21 @@ import { useWakeLock } from '../../platform/wake'
 import { Sheet } from '../../ui/Sheet'
 import { useTimers } from '../idozito/useTimers'
 import { Toast, useToast } from '../../ui/Toast'
-import { dashedBtn, delBtn, HeadFields, minutesOf, PhotoButtons, saveErrorText, StepsEditor, useBlobUrl, type HeadDraft } from './RecipeEditor'
+import { IngredientRows, qtyText, toRows, type Row } from './IngredientRows'
+import { HeadFields, minutesOf, PhotoButtons, saveErrorText, StepsEditor, useBlobUrl, type HeadDraft } from './RecipeEditor'
 import { BowlIcon, RecipePhoto } from './RecipePhoto'
 import { loadWeights } from '../../data/weights'
 import { CATEGORY_TINT } from './recipe-view'
 
 type Tab = 'ing' | 'steps' | 'note'
-type Row = { key: string; name: string; q: string; u: string }
 type Edit = { head: HeadDraft; rows: Row[]; steps: string[]; photo?: Blob | null }
 
 const mini = { height: 34, padding: '0 10px', border: 0, borderRadius: 10, font: '700 12px var(--font-body)', whiteSpace: 'nowrap', flexShrink: 0 } as const
-const EDIT_UNITS = ['db', 'g', 'dkg', 'kg', 'ml', 'dl', 'l', 'ek', 'tk', 'csomag']
-const qtyText = (r: Row) => (r.q.trim() ? `${r.q.trim()} ${r.u}` : '')
-const newKey = () => crypto.randomUUID()
 
 function toEdit(r: Recipe): Edit {
   return {
     head: { name: r.name, minutesText: r.minutes === null ? '' : String(r.minutes), category: r.category },
-    rows: r.ingredients.map((i) => ({ key: newKey(), name: i.name, q: i.qty === null ? '' : fmtNum(i.qty), u: i.unit || 'db' })),
+    rows: toRows(r.ingredients),
     steps: [...r.steps],
   }
 }
@@ -131,7 +128,7 @@ export function RecipeDetail({ db, id, onClose, onDirty, onShowList, canEdit = t
       id: recipe.id, name: edit.head.name, category: edit.head.category, minutes: minutesOf(edit.head.minutesText), servings: base,
       ingredients: edit.rows.map((x) => ({ name: x.name, qtyText: qtyText(x) })), steps: edit.steps, photo: edit.photo,
     })
-    if (!r.ok) return say(saveErrorText(r.error, (t) => edit.rows.find((x) => qtyText(x) === t)?.q ?? t))
+    if (!r.ok) return say(saveErrorText(r.error))
     setEdit(null)
     say('Recept elmentve')
   }
@@ -187,8 +184,6 @@ export function RecipeDetail({ db, id, onClose, onDirty, onShowList, canEdit = t
     )
   }
 
-  const setRow = (key: string, p: Partial<Row>) => edit && setEdit({ ...edit, rows: edit.rows.map((x) => (x.key === key ? { ...x, ...p } : x)) })
-  const nextUnit = (u: string) => EDIT_UNITS[(EDIT_UNITS.indexOf(u) + 1) % EDIT_UNITS.length]
   const showPhoto = edit?.photo === null ? undefined : recipe.photoId
   const small = (compact || typing) && !edit
   const backIcon = <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#142922" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
@@ -272,7 +267,7 @@ export function RecipeDetail({ db, id, onClose, onDirty, onShowList, canEdit = t
             const good = st.ok || !!cooked
             const m = missing.find((x) => x.name === i.name)
             const on = !good && isListed(i.name)
-            const note = cooked ? `Maradt itthon: ${home && home.qty > 0 ? `${fmtNum(home.qty)} ${home.unit}` : 'semmi'}` : st.note
+            const note = cooked ? `Maradt itthon: ${home && home.qty > 0 ? fmtQty(home.qty, home.unit) : 'semmi'}` : st.note
             return (
               <div key={k} className="row" style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', background: 'var(--card)', borderRadius: 14, border: '1px solid var(--line)' }}>
                 <span aria-hidden="true" style={{ width: 26, height: 26, borderRadius: 9, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: good ? '#DCE8DF' : '#FBEDE5', color: good ? 'var(--green)' : '#97481F', fontSize: 14, fontWeight: 700 }}>{good ? '✓' : '!'}</span>
@@ -293,15 +288,7 @@ export function RecipeDetail({ db, id, onClose, onDirty, onShowList, canEdit = t
           {tab === 'ing' && edit && (
             <>
               <div style={{ fontSize: 12, color: 'var(--muted)' }}>Mennyiségek {base} adagra megadva</div>
-              {edit.rows.map((x) => (
-                <div key={x.key} style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <input className="inp" aria-label="Hozzávaló neve" placeholder="Hozzávaló" value={x.name} onChange={(e) => setRow(x.key, { name: e.target.value })} style={{ flex: 1, minWidth: 0, height: 44 }} />
-                  <input className="inp" aria-label="Mennyiség" inputMode="decimal" value={x.q} onChange={(e) => setRow(x.key, { q: e.target.value })} style={{ width: 58, height: 44, textAlign: 'center' }} />
-                  <button type="button" aria-label="Mértékegység váltása" onClick={() => setRow(x.key, { u: nextUnit(x.u) })} style={{ width: 64, height: 44, flexShrink: 0, border: 0, borderRadius: 10, background: '#DCE8DF', color: 'var(--green)', font: '700 13px var(--font-body)' }}>{x.u}</button>
-                  <button type="button" aria-label="Hozzávaló törlése" onClick={() => setEdit({ ...edit, rows: edit.rows.filter((y) => y.key !== x.key) })} style={delBtn}>×</button>
-                </div>
-              ))}
-              <button type="button" onClick={() => setEdit({ ...edit, rows: [...edit.rows, { key: newKey(), name: '', q: '1', u: 'db' }] })} style={dashedBtn}>+ Hozzávaló</button>
+              <IngredientRows db={db} rows={edit.rows} onChange={(rows) => setEdit({ ...edit, rows })} weights={weights} />
             </>
           )}
           {tab === 'steps' && !edit && recipe.steps.map((t, k) => (

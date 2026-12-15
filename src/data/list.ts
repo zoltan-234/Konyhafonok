@@ -134,7 +134,10 @@ export async function buyItem(
     await learnChange(db, item, dept, input.place)
     await db.list.put({
       ...item, dept, place: input.place, done: true,
-      bought: { qty: input.qty, unit: input.unit, place: input.place, exp, pantryId: pantry.id, created: r.kind === 'added', prevExp: before?.exp },
+      bought: { qty: input.qty, unit: input.unit, place: input.place, exp, pantryId: pantry.id, created: r.kind === 'added', prevExp: before?.exp,
+        // ismeretlen mennyiségnél a meglévő készlet nem változott: visszavételkor se csökkenjen
+        ...(before && before.qty > 0 && (before.unit === 'van' || input.unit === 'van') ? { same: true } : {}),
+      },
     })
     return { kind: 'bought', pantry }
   })
@@ -149,7 +152,7 @@ export async function unbuyItem(db: AppDb, id: string): Promise<ListItem> {
     const item: ListItem = { ...rest, done: false }
     await db.list.put(item)
     const home = bought && (await db.pantry.get(bought.pantryId))
-    const back = bought && home ? convertWith(bought.qty, bought.unit, home.unit, gPerDbFor(home.name, await loadWeights(db))) : null
+    const back = bought?.same ? 0 : bought && home ? convertWith(bought.qty, bought.unit, home.unit, gPerDbFor(home.name, await loadWeights(db))) : null
     if (bought && home && back !== null) {
       const r = await changeQty(db, home.id, -back)
       // amit a vétel óta kedvencnek vagy „legalább”-osnak jelölt, vagy csoportba tett, az 0-val megmarad
@@ -207,7 +210,7 @@ export async function dropRef(db: AppDb, ref: string, nameKey?: string): Promise
       const mine = x.sources.filter((s) => s.ref === ref)
       const rest = x.sources.filter((s) => s.ref !== ref)
       const minus = mine.reduce((a, s) => a + (canConvert(s.unit, x.unit) ? convert(s.qty, s.unit, x.unit) : 0), 0)
-      const qty = round2(x.qty - minus)
+      const qty = x.unit === 'van' ? 1 : round2(x.qty - minus)
       if (!rest.length || qty <= 0) await db.list.delete(x.id)
       else await db.list.put({ ...x, qty, sources: rest })
     }

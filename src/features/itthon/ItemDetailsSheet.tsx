@@ -1,14 +1,18 @@
 import type { Group, PantryItem } from '../../data/db'
 import { daysUntil, expLabel, isSoon } from '../../domain/dates'
-import { fmtNum } from '../../domain/format'
+import { useState } from 'react'
+import { fmtNum, fmtQty, parseNum } from '../../domain/format'
 import { TAGS, type Tag } from '../../domain/tags'
-import { stepFor } from '../../domain/units'
+import { canConvert, convert, stepFor, UNITS, type Unit } from '../../domain/units'
 import { Chip } from '../../ui/Chip'
+import { QtyField } from '../../ui/QtyField'
 import { Sheet } from '../../ui/Sheet'
 import { STAR } from './PantryRow'
 
 type Props = {
   item: PantryItem; groups: Group[]; today: string; expDays: number
+  /** a mennyiség és az egység átírása */
+  onAmount(qty: number, unit: Unit): void
   onFav(): void; onMin(min: number | undefined): void; onMinStep(delta: number): void; onExp(exp: string | undefined): void
   onToggleTag(tag: Tag): void; onToggleGroup(groupId: string): void; onNewGroup(): void; onClose(): void
   /** átrakja a másik nézetbe (kaja ↔ háztartás) */
@@ -18,8 +22,21 @@ type Props = {
 const box = { background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 16, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 } as const
 const sq = { width: 40, height: 40, border: 0, borderRadius: 11, font: '600 18px sans-serif' } as const
 
-export function ItemDetailsSheet({ item: d, groups, today, expDays, onFav, onMin, onMinStep, onExp, onToggleTag, onToggleGroup, onNewGroup, onClose, onMoveKind }: Props) {
+export function ItemDetailsSheet({ item: d, groups, today, expDays, onAmount, onFav, onMin, onMinStep, onExp, onToggleTag, onToggleGroup, onNewGroup, onClose, onMoveKind }: Props) {
   const step = stepFor(d.unit)
+  // gépelés közben a beírt szöveg látszik, a mező elhagyásakor mentődik
+  const [text, setText] = useState<string | null>(null)
+  function saveText() {
+    const q = text === null ? null : parseNum(text)
+    if (q !== null && q !== d.qty) onAmount(q, d.unit)
+    setText(null)
+  }
+  function pickUnit(u: Unit) {
+    if (u === d.unit) return
+    const q = (text === null ? null : parseNum(text)) ?? d.qty
+    setText(null)
+    onAmount(u === 'van' ? Math.min(1, Math.ceil(q)) : d.unit === 'van' ? (q > 0 ? stepFor(u) : 0) : canConvert(d.unit, u) ? convert(q, d.unit, u) : q, u)
+  }
   const min = d.min
   const n = d.exp === undefined ? null : daysUntil(d.exp, today)
   const soon = n !== null && isSoon(n, expDays)
@@ -38,11 +55,18 @@ export function ItemDetailsSheet({ item: d, groups, today, expDays, onFav, onMin
   )
   return (
     <Sheet
-      open title={d.name} sub={`${d.tags.length ? d.tags.join(' · ') + ' · ' : ''}most ${fmtNum(d.qty)} ${d.unit}`} aside={star} onClose={onClose}
+      open title={d.name} sub={`${d.tags.length ? d.tags.join(' · ') + ' · ' : ''}${d.qty === 0 ? 'elfogyott' : d.unit === 'van' ? 'van itthon' : `most ${fmtQty(d.qty, d.unit)}`}`} aside={star} onClose={onClose}
       footer={
         <button type="button" onClick={onClose} style={{ width: '100%', height: 52, border: 0, borderRadius: 16, background: 'var(--green)', color: 'var(--bg)', font: '700 14px var(--font-body)' }}>Kész</button>
       }
     >
+      <div style={{ ...box, flexDirection: 'row', alignItems: 'center' }}>
+        <span style={{ flex: 1, fontSize: 14.5, fontWeight: 700 }}>Mennyiség</span>
+        <QtyField
+          qty={text ?? fmtNum(d.qty)} unit={d.unit} units={UNITS} none="van" onBlur={saveText} onEnter={saveText}
+          onChange={(p) => { if (p.unit) pickUnit(p.unit as Unit); else if (p.qty !== undefined) setText(p.qty) }}
+        />
+      </div>
       <div style={box}>
         <button
           type="button" role="switch" aria-label="Mindig legyen itthon" aria-checked={min !== undefined} onClick={() => onMin(min !== undefined ? undefined : defMin)}
@@ -50,13 +74,13 @@ export function ItemDetailsSheet({ item: d, groups, today, expDays, onFav, onMin
         >
           <span style={{ flex: 1 }}>
             <span style={{ display: 'block', fontSize: 14.5, fontWeight: 700 }}>Mindig legyen itthon</span>
-            <span style={{ display: 'block', fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Ha ez alá csökken, magától felkerül a listára</span>
+            <span style={{ display: 'block', fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{d.unit === 'van' ? 'Ha elfogy' : 'Ha ez alá csökken'}, magától felkerül a listára</span>
           </span>
           <span style={{ width: 46, height: 28, flexShrink: 0, borderRadius: 14, background: min !== undefined ? 'var(--green)' : '#D4CDBD', position: 'relative', transition: 'background .25s' }}>
             <span style={{ position: 'absolute', top: 3, left: min !== undefined ? 21 : 3, width: 22, height: 22, borderRadius: 11, background: '#FFFFFF', boxShadow: '0 1px 3px rgba(0,0,0,.2)', transition: 'left .25s cubic-bezier(.3,1.4,.5,1)' }} />
           </span>
         </button>
-        {min !== undefined && (
+        {min !== undefined && d.unit !== 'van' && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ flex: 1, fontSize: 13, color: 'var(--muted)' }}>Legalább</span>
             <button type="button" className="hit" aria-label="Kevesebb legyen a legkevesebb" onClick={() => onMinStep(-step)} style={{ ...sq, background: 'var(--sand)', color: 'var(--ink)' }}>−</button>

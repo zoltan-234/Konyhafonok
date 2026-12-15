@@ -17,6 +17,11 @@ export function parseNum(s: string): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null
 }
 
+/** „2 l”; ismeretlen mennyiségnél „van”. */
+export const fmtQty = (q: number, unit: string): string => (unit !== 'van' ? `${fmtNum(q)} ${unit}` : q > 0 ? 'van' : 'nincs')
+/** A listán: „tej 2 l”, ismeretlen mennyiségnél csak a név. */
+export const nameQty = (name: string, q: number, unit: string): string => (unit === 'van' ? name : `${name} ${fmtNum(q)} ${unit}`)
+
 const MONTHS = ['jan.', 'febr.', 'márc.', 'ápr.', 'máj.', 'jún.', 'júl.', 'aug.', 'szept.', 'okt.', 'nov.', 'dec.']
 
 /** YYYY-MM-DD → „dec. 8.” */

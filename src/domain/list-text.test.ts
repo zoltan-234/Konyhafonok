@@ -1,4 +1,4 @@
-import { defaultListUnit, guessDept, isKnownName, parseListText, sourcesText } from './list-text'
+import { defaultListUnit, guessDept, isKnownName, parseListText, sourcesText, listName, replaceListName } from './list-text'
 
 test('szöveg felbontása', () => {
   expect(parseListText('tej 2 l')).toEqual({ name: 'Tej', qty: 2, unit: 'l' }); expect(parseListText('3 alma')).toEqual({ name: 'Alma', qty: 3, unit: null })
@@ -45,4 +45,11 @@ test('ami kerekítve nulla vagy nem véges szám, az rossz mennyiség', () => {
   expect(parseListText('tej 0,001 kg')).toEqual({ error: 'qty' })
   expect(parseListText(`tej ${'9'.repeat(400)}`)).toEqual({ error: 'qty' })
   expect(parseListText('tej 0,01 kg')).toEqual({ name: 'Tej', qty: 0.01, unit: 'kg' })
+})
+
+test('a név kiolvasása és cseréje a mennyiség megtartásával', () => {
+  expect(listName('krumli 2 kg')).toBe('Krumli'); expect(listName('')).toBe('')
+  expect(replaceListName('krumli 2 kg', 'Krumpli')).toBe('Krumpli 2 kg')
+  expect(replaceListName('3 alm', 'Alma')).toBe('Alma 3')
+  expect(replaceListName('krumli', 'Krumpli')).toBe('Krumpli')
 })

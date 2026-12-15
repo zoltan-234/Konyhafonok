@@ -11,7 +11,7 @@ export type CookUndo = { recipeId: string; taken: { id: string; qty: number }[];
 
 /**
  * Megfőztem: a felhasznált mennyiséget levonja a kaja-készletből (átváltva, legfeljebb amennyi van).
- * Tasakból és nem átváltható egységből nem von le. A „legalább” alá esett tétel a listára kerül.
+ * Tasakból, ismeretlen mennyiségből és nem átváltható egységből nem von le. A „legalább” alá esett tétel a listára kerül.
  */
 export async function cookRecipe(db: AppDb, id: string, servings: number, today: string): Promise<{ used: string[]; undo: CookUndo }> {
   return db.transaction('rw', [db.recipes, db.pantry, db.list, db.settings, db.groups, db.learned], async () => {
@@ -26,7 +26,7 @@ export async function cookRecipe(db: AppDb, id: string, servings: number, today:
       const unit = PIECE.includes(i.unit) ? 'db' : i.unit
       if (need === null || need <= 0 || !isUnit(unit)) continue
       const h = await db.pantry.where('nameKey').equals(normalize(i.name)).first()
-      if (!h || h.kind === 'haztartas' || h.unit === 'tasak' || h.qty <= 0) continue
+      if (!h || h.kind === 'haztartas' || h.unit === 'tasak' || h.unit === 'van' || h.qty <= 0) continue
       // db és tömeg között a darabsúllyal
       const g = gPerDbFor(i.name, w)
       const there = convertWith(h.qty, h.unit, unit, g)
@@ -54,7 +54,7 @@ export async function undoCook(db: AppDb, undo: CookUndo): Promise<void> {
   await db.transaction('rw', [db.recipes, db.pantry, db.list], async () => {
     for (const t of undo.taken) {
       const p = await db.pantry.get(t.id)
-      if (p) await db.pantry.update(t.id, { qty: round2(p.qty + t.qty) })
+      if (p && p.unit !== 'van') await db.pantry.update(t.id, { qty: round2(p.qty + t.qty) })
     }
     const added = (await db.list.bulkGet(undo.addedListIds)).filter((x) => x && !x.done).map((x) => x!.id)
     await db.list.bulkDelete(added)

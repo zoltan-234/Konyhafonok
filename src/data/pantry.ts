@@ -1,7 +1,7 @@
 import { capitalize, normalize, round2 } from '../domain/format'
 import type { Tag } from '../domain/tags'
-import { stepFor, type Unit } from '../domain/units'
-import { convertWith, gPerDbFor, isPieceMass } from '../domain/weights'
+import { canConvert, convert, stepFor, type Unit } from '../domain/units'
+import { gPerDbFor, isPieceMass, mergeQty } from '../domain/weights'
 import { isIsoDate } from '../domain/dates'
 import { restockQty } from '../domain/restock'
 import { stamp, type AppDb, type Kind, type PantryItem } from './db'
@@ -19,6 +19,13 @@ export async function listPantry(db: AppDb): Promise<PantryItem[]> {
   return db.pantry.orderBy('createdAt').reverse().toArray()
 }
 
+/** Egységváltáskor a „legalább” is átvált; ha nem váltható, egy lépésnyi lesz. */
+function withUnit(p: PantryItem, unit: Unit): PantryItem {
+  if (p.min === undefined || p.unit === unit) return { ...p, unit }
+  const min = canConvert(p.unit, unit) ? convert(p.min, p.unit, unit) : 0
+  return { ...p, unit, min: min || stepFor(unit) }
+}
+
 export async function addPantry(
   db: AppDb,
   input: { name: string; qty: number; unit: Unit; tags: Tag[]; kind?: Kind },
@@ -31,9 +38,9 @@ export async function addPantry(
     const existing = await db.pantry.where('nameKey').equals(nameKey).first()
     if (existing) {
       // db és tömeg között a darabsúllyal; ha nincs, a hívó megkérdezi
-      const add = convertWith(input.qty, input.unit, existing.unit, gPerDbFor(name, await loadWeights(db)))
-      if (add === null) return { kind: isPieceMass(input.unit, existing.unit) ? 'needWeight' : 'unitMismatch', existing }
-      const item = { ...existing, qty: round2(existing.qty + add) }
+      const sum = mergeQty({ q: existing.qty, u: existing.unit }, { q: round2(input.qty), u: input.unit }, gPerDbFor(name, await loadWeights(db)))
+      if (!sum) return { kind: isPieceMass(input.unit, existing.unit) ? 'needWeight' : 'unitMismatch', existing }
+      const item = { ...withUnit(existing, sum.u), qty: sum.q }
       await db.pantry.put(item)
       return { kind: 'merged', item }
     }
@@ -62,7 +69,7 @@ export async function setQty(db: AppDb, id: string, qty: number): Promise<QtyRes
     const old = await db.pantry.get(id)
     if (!old) throw new Error('nincs ilyen tétel')
     if (!Number.isFinite(qty)) throw new Error('rossz mennyiség')
-    const item = { ...old, qty: round2(Math.max(0, qty)) }
+    const item = { ...old, qty: round2(Math.min(old.unit === 'van' ? 1 : Infinity, Math.max(0, qty))) }
     await db.pantry.put(item)
     const listed = item.qty < old.qty ? await restock(db, item) : false
     return { item, ranOut: old.qty > 0 && item.qty === 0, listed }
@@ -75,6 +82,17 @@ export async function changeQty(db: AppDb, id: string, delta: number): Promise<Q
     const old = await db.pantry.get(id)
     if (!old) throw new Error('nincs ilyen tétel')
     return setQty(db, id, old.qty + delta)
+  })
+}
+
+/** A mennyiség és az egység átírása a részletekben („van”-ra is). */
+export async function setAmount(db: AppDb, id: string, qty: number, unit: Unit): Promise<QtyResult> {
+  return db.transaction('rw', tables(db), async () => {
+    if (!Number.isFinite(qty)) throw new Error('rossz mennyiség')
+    const old = await patch(db, id, (p) => withUnit(p, unit))
+    const item = { ...old, qty: round2(Math.max(0, qty)) }
+    await db.pantry.put(item)
+    return { item, ranOut: old.qty > 0 && item.qty === 0, listed: await restock(db, item) }
   })
 }
 

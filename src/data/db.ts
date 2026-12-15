@@ -54,6 +54,8 @@ export interface ListItem {
     qty: number; unit: Unit; place: Tag; exp?: string; pantryId: string
     /** a megvétel hozta létre a készlettételt */
     created: boolean
+    /** a megvétel nem változtatta a készlet mennyiségét (ismeretlen mennyiség) */
+    same?: boolean
     /** a készlettétel lejárata a megvétel előtt */
     prevExp?: string
   }
@@ -67,6 +69,8 @@ export interface Setting {
 
 export interface Learned {
   nameKey: string
+  /** a szókincs szava: a kiírt név; nélküle csak a háttérben megjegyzett részleg vagy hely */
+  name?: string
   dept?: Dept
   place?: Tag
   /** megjegyzett darabsúly grammban */

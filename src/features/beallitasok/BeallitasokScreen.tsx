@@ -4,6 +4,7 @@ import { db as defaultDb, type AppDb, type Meal } from '../../data/db'
 import { DEFAULT_BACKUP, DEFAULT_EXP_DAYS, DEFAULT_MEALS, DEFAULT_SERVINGS, getSetting, setSetting, type BackupSetting } from '../../data/settings'
 import { todayIso } from '../../domain/dates'
 import { onBack as onBackKey } from '../../platform/back'
+import { SzokincsPage } from './SzokincsPage'
 import { MentesPage, saveSubtitle } from './MentesPage'
 import { Toast, useToast } from '../../ui/Toast'
 
@@ -45,7 +46,7 @@ export function BeallitasokScreen({ db = defaultDb, onBack, today = todayIso() }
     wake: await getSetting(db, 'wake', true),
     backup: await getSetting<BackupSetting>(db, 'backup', DEFAULT_BACKUP),
   }), [db])
-  const [page, setPage] = useState<'' | 'mentes'>('')
+  const [page, setPage] = useState<'' | 'mentes' | 'szavak'>('')
   const { toast, say } = useToast()
   // a mentés oldaláról a vissza gomb előbb a fő oldalra lép
   useEffect(() => (page ? onBackKey(() => setPage('')) : undefined), [page])
@@ -65,7 +66,7 @@ export function BeallitasokScreen({ db = defaultDb, onBack, today = todayIso() }
         </button>
         <div>
           {page && <div style={sub}>Beállítások</div>}
-          <h1 className="title" style={{ margin: 0, fontSize: 26 }}>{page ? 'Adatok mentése' : 'Beállítások'}</h1>
+          <h1 className="title" style={{ margin: 0, fontSize: 26 }}>{page === 'mentes' ? 'Adatok mentése' : page === 'szavak' ? 'Szókincs' : 'Beállítások'}</h1>
         </div>
       </div>
       {s && page === '' && (
@@ -73,6 +74,11 @@ export function BeallitasokScreen({ db = defaultDb, onBack, today = todayIso() }
           <button type="button" aria-label="Adatok mentése" onClick={() => setPage('mentes')} style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12, padding: 14, border: '1px solid #EFEADF', borderRadius: 18, background: '#FFFFFF', textAlign: 'left', font: 'inherit', color: 'var(--ink)' }}>
             <span aria-hidden="true" style={{ width: 42, height: 42, flexShrink: 0, borderRadius: 13, background: 'var(--mint)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--green)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.6A3.8 3.8 0 0 1 17.5 18Z" /><path d="M12 11v5M9.5 13.5 12 11l2.5 2.5" /></svg></span>
             <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>Adatok mentése</span><span style={{ display: 'block', ...sub, marginTop: 2 }}>{saveSubtitle(s.backup)}</span></span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA39E" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+          </button>
+          <button type="button" aria-label="Szókincs" onClick={() => setPage('szavak')} style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12, padding: 14, border: '1px solid #EFEADF', borderRadius: 18, background: '#FFFFFF', textAlign: 'left', font: 'inherit', color: 'var(--ink)' }}>
+            <span aria-hidden="true" style={{ width: 42, height: 42, flexShrink: 0, borderRadius: 13, background: 'var(--mint)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--green)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3Z" /><path d="M9 9h6M9 13h4" /></svg></span>
+            <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontSize: 15, fontWeight: 700 }}>Szókincs</span><span style={{ display: 'block', ...sub, marginTop: 2 }}>Megjegyzett nevek, ezekből javaslok gépeléskor</span></span>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA39E" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
           </button>
           <div style={card}>
@@ -101,9 +107,9 @@ export function BeallitasokScreen({ db = defaultDb, onBack, today = todayIso() }
           </div>
         </div>
       )}
-      {s && page === 'mentes' && (
+      {s && page && (
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '18px 20px calc(24px + env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <MentesPage db={db} today={today} say={say} />
+          {page === 'mentes' ? <MentesPage db={db} today={today} say={say} /> : <SzokincsPage db={db} say={say} />}
         </div>
       )}
       <Toast toast={toast} />

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { PantryItem } from '../../data/db'
 import { daysUntil, expLabel, isSoon } from '../../domain/dates'
-import { fmtNum, fmtShortDate } from '../../domain/format'
+import { fmtNum, fmtQty, fmtShortDate } from '../../domain/format'
 import { Stepper } from '../../ui/Stepper'
 import { isLow } from './pantry-view'
 
@@ -29,7 +29,7 @@ export function PantryRow({ item: i, today, expDays, listed, onStar, onOpen, onD
   const low = isLow(i)
   const n = i.exp === undefined ? null : daysUntil(i.exp, today)
   const soon = n !== null && isSoon(n, expDays)
-  const place = i.tags.join(' · ') + (i.min !== undefined ? `${i.tags.length ? ' · ' : ''}legalább ${fmtNum(i.min)} ${i.unit}` : '')
+  const place = i.tags.join(' · ') + (i.min !== undefined ? `${i.tags.length ? ' · ' : ''}${i.unit === 'van' ? 'mindig legyen' : `legalább ${fmtNum(i.min)} ${i.unit}`}` : '')
   return (
     <div
       data-testid="pantry-swipe"
@@ -101,7 +101,7 @@ export function PantryRow({ item: i, today, expDays, listed, onStar, onOpen, onD
           </button>
         )}
       </div>
-      <Stepper value={`${fmtNum(i.qty)} ${i.unit}`} decLabel="Kevesebb" incLabel="Több" onDec={onDec} onInc={onInc} />
+      <Stepper value={fmtQty(i.qty, i.unit)} decLabel="Kevesebb" incLabel="Több" onDec={onDec} onInc={onInc} />
     </div>
     </div>
     </div>

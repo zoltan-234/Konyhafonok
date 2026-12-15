@@ -20,9 +20,9 @@ export function ingredientStock(i: Ingredient, need: number | null, pantry: Pant
   const h = pantry.find((x) => x.nameKey === key && x.kind !== 'haztartas')
   const lack = (n: number | null) => ({ ok: false, note: n === null ? 'Nincs itthon' : `Hiányzik: ${fmtNum(n)} ${i.unit}`, missing: n })
   if (!h || h.qty <= 0) return lack(need)
-  const have = { ok: true, note: `Itthon: ${fmtNum(h.qty)} ${h.unit}`, missing: null }
-  // tasakos fűszernél csak az számít, hogy van-e
-  if (h.unit === 'tasak' || need === null || PINCH.includes(i.unit)) return have
+  const have = { ok: true, note: h.unit === 'van' ? 'Van itthon' : `Itthon: ${fmtNum(h.qty)} ${h.unit}`, missing: null }
+  // tasakos fűszernél és ismeretlen mennyiségnél csak az számít, hogy van-e
+  if (h.unit === 'tasak' || h.unit === 'van' || need === null || PINCH.includes(i.unit)) return have
   const unit = PIECE.includes(i.unit) ? 'db' : i.unit
   // db és tömeg között a darabsúllyal
   const there = isUnit(unit) ? convertWith(h.qty, h.unit, unit, gPerDbFor(i.name, w)) : null

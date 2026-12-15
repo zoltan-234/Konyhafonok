@@ -1,12 +1,14 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import { backupIo } from '../platform/backup-file'
 import type { AppDb } from './db'
+import { seedWords } from './words'
 import { DEFAULT_BACKUP, getSetting, setSetting, type BackupSetting } from './settings'
 
 /** A mentésbe kerülő táblák; a timers (futó időzítők) és a photos (külön fájlok) nem itt van. */
 const TABLES = ['pantry', 'groups', 'list', 'settings', 'learned', 'recipes', 'menu', 'menus'] as const
 type TableName = (typeof TABLES)[number]
-const FORMAT = 1
+// 2: ismeretlen mennyiség („van” egység); a korábbi app ezt nem ismeri
+const FORMAT = 2
 /** a telefonhoz tartozik (hova ment, mikor mentett), nem az adathoz */
 const LOCAL_KEY = 'backup'
 
@@ -56,6 +58,8 @@ export async function restoreBackup(db: AppDb, b: Backup): Promise<void> {
       await (db[t] as any).bulkAdd(t === 'settings' ? b.tables.settings.filter((s) => (s as { key: string }).key !== LOCAL_KEY) : b.tables[t])
     }
     if (local) await db.settings.put(local)
+    // a szókincs előtti mentésben még nincsenek induló szavak
+    await seedWords(db)
     await db.photos.clear()
     await db.photos.bulkAdd(Object.entries(b.photos).map(([id, bytes]) => ({ id, blob: new Blob([bytes as BlobPart], { type: 'image/jpeg' }) })))
   })

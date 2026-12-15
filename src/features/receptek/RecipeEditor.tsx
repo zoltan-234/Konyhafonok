@@ -17,10 +17,10 @@ export function minutesOf(t: string): number | null {
   return found ? Math.round(found) : null
 }
 
-export function saveErrorText(e: SaveError, shownQty?: (qtyText: string) => string): string {
+export function saveErrorText(e: SaveError): string {
   if (e === 'noName') return 'Adj nevet a receptnek'
   if (e === 'noIngredient') return 'Legalább egy hozzávaló kell'
-  return `Ezt a mennyiséget nem értem: ${shownQty ? shownQty(e.badQty) : e.badQty}. Írd így: 2 db, 25 dkg, vagy hagyd üresen.`
+  return `Ezt a mennyiséget nem értem: ${e.badQty}. Írd így: 2 db, 25 dkg, vagy hagyd üresen.`
 }
 
 const del = { width: 40, height: 44, flexShrink: 0, border: 0, borderRadius: 10, background: '#FBEDE5', color: '#97481F', font: '600 18px sans-serif' } as const

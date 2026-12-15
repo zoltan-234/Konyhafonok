@@ -1,7 +1,7 @@
 import type { ListItem, PantryItem } from '../../data/db'
-import { fmtNum } from '../../domain/format'
+import { fmtNum, fmtQty } from '../../domain/format'
 import { addQty, canConvert, unitIn, type Unit } from '../../domain/units'
-import { convertWith, isPieceMass } from '../../domain/weights'
+import { convertWith, isPieceMass, mergeQty } from '../../domain/weights'
 
 export function listSummary(items: ListItem[]): string {
   if (!items.length) return 'nincs mit venni'
@@ -15,7 +15,11 @@ export function withHeads(items: ListItem[]): { item: ListItem; head: boolean }[
 
 /** gPerDb: a tétel darabsúlya, ha van (db és tömeg között ezzel számol). */
 export function afterBuyText(home: PantryItem | undefined, q: number, u: Unit, gPerDb?: number): { ok: boolean; text: string } {
-  if (!home) return { ok: true, text: `Itthon még nincs ilyen → utána ${fmtNum(q)} ${u} lesz` }
+  if (!home) return { ok: true, text: `Itthon még nincs ilyen → utána ${fmtQty(q, u)} lesz` }
+  if (u === 'van' || home.unit === 'van') {
+    const sum = mergeQty({ q: home.qty, u: home.unit }, { q, u })!
+    return { ok: true, text: `Itthon most ${fmtQty(home.qty, home.unit)} → utána ${fmtQty(sum.q, sum.u)} lesz` }
+  }
   if (!canConvert(u, home.unit)) {
     const add = convertWith(q, u, home.unit, gPerDb)
     if (add !== null) return { ok: true, text: `Itthon most ${fmtNum(home.qty)} ${home.unit} → utána ${fmtNum(home.qty + add)} ${home.unit} lesz` }

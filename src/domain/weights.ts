@@ -1,5 +1,5 @@
 import { normalize, round2 } from './format'
-import { canConvert, convert, dimOf, type Unit } from './units'
+import { canConvert, convert, dimOf, type Qty, type Unit } from './units'
 
 /** nameKey → gramm/db */
 export type Weights = Record<string, number>
@@ -24,6 +24,13 @@ export function convertWith(q: number, from: Unit, to: Unit, gPerDb?: number): n
   if (dimOf(from) === 'db' && dimOf(to) === 'mass') return convert(q * gPerDb, 'g', to)
   if (dimOf(from) === 'mass' && dimOf(to) === 'db') return round2(convert(q, from, 'g') / gPerDb)
   return null
+}
+
+/** Az itthonihoz hozzáadva; ismeretlen mennyiségnél: van + bármi = van, ismert + van = az ismert, elfogyott + bármi = az új. Nem váltható: null. */
+export function mergeQty(have: Qty, add: Qty, gPerDb?: number): Qty | null {
+  if (have.u === 'van' || add.u === 'van') return have.q > 0 ? have : add
+  const q = convertWith(add.q, add.u, have.u, gPerDb)
+  return q === null ? null : { q: round2(have.q + q), u: have.u }
 }
 
 /** Csak az Átváltóhoz: térfogat ↔ tömeg a sűrűséggel. */

@@ -5,9 +5,14 @@ import { defaultUnitForTag, TAGS, type Tag } from '../../domain/tags'
 import { unitIn, UNITS, type Unit } from '../../domain/units'
 import { WeightSheet } from '../../ui/WeightSheet'
 import { Chip } from '../../ui/Chip'
+import { NameField } from '../../ui/NameField'
+import { QtyField } from '../../ui/QtyField'
 import { Sheet } from '../../ui/Sheet'
 
 type Props = {
+  /** a szókincs a névmezőhöz */
+  words: string[] | undefined
+  onLearn(name: string): void
   initialName: string
   initialTag: Tag
   onClose(): void
@@ -24,7 +29,7 @@ const label = { fontSize: 12, fontWeight: 700, color: 'var(--muted)' } as const
 const wrap = { display: 'flex', gap: 6, flexWrap: 'wrap' } as const
 const big = { flex: 1, height: 52, border: 0, borderRadius: 16, font: '700 14px var(--font-body)' } as const
 
-export function AddItemSheet({ initialName, initialTag, onClose, onDone, onAdd, say, learnedPlace, onSaveWeight }: Props) {
+export function AddItemSheet({ words, onLearn, initialName, initialTag, onClose, onDone, onAdd, say, learnedPlace, onSaveWeight }: Props) {
   const [name, setName] = useState(initialName)
   const [qty, setQtyText] = useState('1')
   const [unit, setUnit] = useState<Unit>(defaultUnitForTag(initialTag) ?? 'db')
@@ -44,7 +49,7 @@ export function AddItemSheet({ initialName, initialTag, onClose, onDone, onAdd, 
   async function submit() {
     if (busy) return
     if (!name.trim()) return say('Írd be, mi az')
-    const q = parseNum(qty)
+    const q = unit === 'van' ? 1 : parseNum(qty)
     if (q === null || round2(q) <= 0) return say('Adj meg egy mennyiséget')
     setBusy(true)
     try {
@@ -62,7 +67,8 @@ export function AddItemSheet({ initialName, initialTag, onClose, onDone, onAdd, 
     setPicked(true)
     setTag(t)
     const u = defaultUnitForTag(t)
-    if (u) setUnit(u)
+    // a „nincs mennyiség” a felhasználó döntése, azt a hely nem írja felül
+    if (u && unit !== 'van') setUnit(u)
   }
 
   return (
@@ -77,21 +83,15 @@ export function AddItemSheet({ initialName, initialTag, onClose, onDone, onAdd, 
       }
     >
       <div style={{ display: 'flex', gap: 8 }}>
-        <input
-          className="inp" aria-label="Alapanyag neve" placeholder="pl. vaj" value={name} autoFocus
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') void submit() }}
-          style={{ flex: 1, minWidth: 0, height: 50, fontSize: 16 }}
+        <NameField
+          label="Alapanyag neve" placeholder="pl. vaj" value={name} onChange={setName} autoFocus
+          words={words} onLearn={onLearn} onEnter={() => void submit()} height={50} style={{ fontSize: 16 }}
         />
-        <input
-          className="inp" aria-label="Mennyiség" inputMode="decimal" value={qty}
-          onChange={(e) => setQtyText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') void submit() }}
-          style={{ width: 76, height: 50, fontSize: 16, textAlign: 'center' }}
+        <QtyField
+          qty={qty} unit={unit} units={UNITS} none="van" height={50} onEnter={() => void submit()}
+          onChange={(p) => { if (p.qty !== undefined) setQtyText(p.qty); if (p.unit) setUnit(p.unit as Unit) }}
         />
       </div>
-      <div style={label}>Mértékegység</div>
-      <div style={wrap}>{UNITS.map((u) => <Chip key={u} label={u} on={u === unit} onClick={() => setUnit(u)} />)}</div>
       <div style={label}>Hova tartozik?</div>
       <div style={wrap}>{TAGS.map((t) => <Chip key={t} label={t} on={t === tag} onClick={() => pickTag(t)} />)}</div>
     </Sheet>
