@@ -56,3 +56,45 @@ test('érvénytelen karakterkód nem borítja el a beolvasást', () => {
   const html = `<script type="application/ld+json">{"@type":"Recipe","name":"Leves &#99999999; &#abc; &#33;","recipeIngredient":["1 db hagyma"]}</script>`
   expect(readRecipeHtml(html)!.title).toBe('Leves &#99999999; &#abc; !')
 })
+
+test('hiányos gépi adat: a hozzávaló, a lépés és a kép az oldalról jön, a cím végéről lejön az oldal neve', () => {
+  const html = `<html><head><meta property="og:image" content="https://k.hu/a.webp?a=1&amp;b=2"/></head><body>
+    <script type="application/ld+json">{"@type":"Recipe","name":"Sült krumpli | Konyha Oldal","recipeYield":"4 főre","totalTime":"PT50M","image":{"@id":"https://k.hu/#kep"}}</script>
+    <div>Hozzávalók</div><div>négy főre</div><h5>A krumplihoz</h5>
+    <div><div>1.5<!-- --> tk</div><div>őrölt paprika</div></div><div><div>1<!-- --> mk</div><div>fahéj</div></div><div>só</div>
+    <div><div>4<!-- --> db</div><div>nagy krumpli</div><div>( 120 g/db )</div></div>
+    <div>Elkészítés</div><ol><li><p>A krumplit megmossuk, majd felvágjuk. Besózzuk.</p></li><li>Forró sütőben fél óra alatt megsütjük.</li></ol>
+    <div>www.konyha.hu</div><div>Hírek</div><p>Ez egy másik cikk hosszú ajánló szövege.</p></body></html>`
+  expect(readRecipeHtml(html)).toEqual({
+    title: 'Sült krumpli', servings: 4, minutes: 50, from: 'jsonld', imageUrl: 'https://k.hu/a.webp?a=1&b=2',
+    ingredients: [{ name: 'Őrölt paprika', qty: 1.5, unit: 'tk' }, { name: 'Fahéj', qty: 1, unit: 'mk' }, { name: 'Só', qty: null, unit: '' }, { name: 'Nagy krumpli', qty: 4, unit: 'db' }],
+    steps: ['A krumplit megmossuk, majd felvágjuk. Besózzuk.', 'Forró sütőben fél óra alatt megsütjük.'],
+  })
+})
+
+test('gépi adat nélkül: menü, több soros címke és ajánló nem kerül a receptbe', () => {
+  const html = `<html><head><meta content="https://k.hu/b.jpg" property="og:image"></head><body><div>Jelmondat</div>
+    <button type="button"
+      data-x="1"
+      aria-expanded="false">Menü</button><ul><li>Hírek</li><li>Receptek</li></ul>
+    <h1 class="a">Mandulás csirke</h1><p>Kovács Anna receptje</p>
+    <a role="button"
+      href="#h">Hozzávalók</a><p>50 dkg csirkemell</p><p>2 tojás</p><p>zsemlemorzsa</p>
+    <h4>Elkészítés</h4><p>ADAG: 3 főre</p><p>NEHÉZSÉG: Könnyű</p><p>A húst tojásba, majd morzsába forgatjuk. Forró olajban megsütjük.</p>
+    <p>A recept támogatója a Minta Zrt.</p><p>Receptajánló</p><p>Ezt a másik receptet is érdemes megnézni.</p></body></html>`
+  expect(readRecipeHtml(html)).toEqual({
+    title: 'Mandulás csirke', servings: 3, minutes: null, from: 'text', imageUrl: 'https://k.hu/b.jpg',
+    ingredients: [{ name: 'Csirkemell', qty: 50, unit: 'dkg' }, { name: 'Tojás', qty: 2, unit: 'db' }, { name: 'Zsemlemorzsa', qty: null, unit: '' }],
+    steps: ['A húst tojásba, majd morzsába forgatjuk.', 'Forró olajban megsütjük.'],
+  })
+})
+
+test('gépi adat: az egybefolyt egyetlen lépés bekezdésekre válik; „0 ízlés szerint” nem mennyiség', () => {
+  const html = `<script type="application/ld+json">{"@type":"Recipe","name":"Linzer","recipeIngredient":["0 ízlés szerint Só"],
+    "recipeInstructions":[{"@type":"HowToStep","text":"Összegyúrjuk. Hűtőbe tesszük.Kinyújtjuk és megsütjük."}]}</script>`
+  expect(readRecipeHtml(html)).toMatchObject({ ingredients: [{ name: 'Só', qty: null, unit: '' }], steps: ['Összegyúrjuk. Hűtőbe tesszük.', 'Kinyújtjuk és megsütjük.'] })
+})
+
+test('ha a gépi adat üres, és az oldalon sincs recept, az null', () => {
+  expect(readRecipeHtml('<script type="application/ld+json">{"@type":"Recipe","name":"Üres"}</script><p>Szia</p>')).toBeNull()
+})

@@ -4,10 +4,10 @@ import { convert, UNITS, type Unit } from './units'
 import { gPerDbFor, type Weights } from './weights'
 
 /** A receptben használható egységek: a váltható egységek és néhány csak receptben előforduló. */
-export const RECIPE_UNITS: string[] = [...UNITS, 'csipet', 'szál', 'szelet', 'fej', 'doboz', 'kk', 'cl', 'csésze']
+export const RECIPE_UNITS: string[] = [...UNITS, 'csipet', 'szál', 'szelet', 'fej', 'doboz', 'kk', 'mk', 'cl', 'csésze']
 
-const SHORT: Record<string, string> = { gramm: 'g', dag: 'dkg', liter: 'l', evőkanál: 'ek', teáskanál: 'tk', darab: 'db' }
-const UNIT_RE = 'kg|dkg|dag|gramm|g|ml|dl|cl|liter|l|evőkanál|ek|teáskanál|tk|kk|bögre|csésze|csomag|tasak|doboz|fej|gerezd|szál|szelet|csipet|darab|db'
+const SHORT: Record<string, string> = { gramm: 'g', dag: 'dkg', liter: 'l', evőkanál: 'ek', teáskanál: 'tk', mokkáskanál: 'mk', darab: 'db' }
+const UNIT_RE = 'kg|dkg|dag|gramm|g|ml|dl|cl|liter|l|evőkanál|ek|teáskanál|tk|kk|mokkáskanál|mk|bögre|csésze|csomag|tasak|doboz|fej|gerezd|szál|szelet|csipet|darab|db'
 const NUM_RE = '\\d+(?:[.,/]\\d+)?(?:\\s*[-–]\\s*\\d+)?|fél|negyed'
 
 function numOf(t: string): number | null {
@@ -42,7 +42,8 @@ const SERV_RE = /(\d+)\s*(?:fő|adag|személy)/i
 /** Beillesztett receptszöveg szétszedése: cím, adag, hozzávalók, lépések (UjRecept.dc.html read()). */
 /** Egy hozzávaló-sor: „1 kg sütőtök”, „3 tojás”, „só ízlés szerint”. */
 export function parseIngredientLine(line: string): Ingredient {
-  const t = line.trim().replace(/[.;]$/, '')
+  // „0 ízlés szerint Só”: van oldal, ami így adja
+  const t = line.trim().replace(/[.;]$/, '').replace(/^(?:0\s+)?(?:ízlés|tetszés) szerint\s+/i, '')
   const m = t.match(ITEM_RE)
   const q = m && parseQtyText(`${m[1]} ${m[2] ?? 'db'}`)
   if (m && q) return { name: capitalize(m[3]), ...q }

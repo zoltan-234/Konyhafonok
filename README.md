@@ -6,7 +6,7 @@
 
 **Receptek, kamra, bevásárlólista és heti menü egy helyen – magyarul, fiók nélkül, csak a telefonodon.**
 
-[![Verzió](https://img.shields.io/badge/verzió-1.0.0-1C382D?style=for-the-badge)](https://github.com/zoltan-234/Konyhafonok/releases/latest)
+[![Verzió](https://img.shields.io/badge/verzió-1.0.1-1C382D?style=for-the-badge)](https://github.com/zoltan-234/Konyhafonok/releases/latest)
 [![Android](https://img.shields.io/badge/Android%208+-APK-2F6B4F?style=for-the-badge&logo=android&logoColor=white)](https://github.com/zoltan-234/Konyhafonok/releases/latest/download/Konyhafonok.apk)
 [![Licenc](https://img.shields.io/badge/licenc-PolyForm%20Noncommercial-E8AE4A?style=for-the-badge)](LICENSE)
 
