@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Konyhafőnök</string>
+    <string name="title_activity_main">Konyhafőnök</string>
+    <string name="package_name">hu.sajat.receptapp</string>
+    <string name="custom_url_scheme">hu.sajat.receptapp</string>
+    <string name="widget_desc">Bevásárlólista: tételszám és gyors felvétel</string>
+</resources>

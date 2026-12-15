@@ -1,0 +1,77 @@
+:root {
+  --bg: #FAF7F0;
+  --card: #FFFFFF;
+  --line: #EFEADF;
+  --line2: #E7E1D3;
+  --green: #1B3A2D;
+  --ink: #142922;
+  --muted: #5E6B64;
+  --mint: #DCE8DF;
+  --mint2: #E6EEE8;
+  --warn: #97481F;
+  --warn2: #A4532E;
+  --warnBg: #FBEDE5;
+  --sand: #EFEBE1;
+  --yellow: #FFF1DC;
+  --yellow2: #FFF6DF;
+  --yellowInk: #7A4E12;
+  --r-card: 16px;
+  --r-chip: 999px;
+  --font-title: 'Fraunces', serif;
+  --font-body: 'Plus Jakarta Sans', sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font-family: var(--font-body); cursor: pointer; }
+.title { font-family: var(--font-title); font-weight: 600; }
+
+.inp {
+  border: 1px solid var(--line2); border-radius: 10px; background: var(--card); color: var(--ink);
+  font: 500 14px var(--font-body); padding: 0 10px; outline-color: var(--green);
+}
+
+.chips, .scr { scrollbar-width: none; }
+.chips::-webkit-scrollbar, .scr::-webkit-scrollbar { display: none; }
+
+.row { animation: fadeUp .3s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.toast { animation: tup .35s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes tup { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.sheet { animation: sh .4s cubic-bezier(.2,.9,.25,1) both; }
+@keyframes sh { from { transform: translateY(100%); } to { transform: none; } }
+.dim { animation: dm .3s ease both; }
+@keyframes dm { from { opacity: 0; } to { opacity: 1; } }
+.note { animation: nin .45s cubic-bezier(.2,.9,.25,1) both; }
+@keyframes nin { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+.tm { animation: tin .35s cubic-bezier(.2,.8,.2,1) both; transition: background .3s, border-color .3s; }
+@keyframes tin { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.fl { animation: fin .35s cubic-bezier(.3,1.4,.5,1) both; }
+@keyframes fin { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+.ring { animation: puls 1s ease-in-out infinite; }
+@keyframes puls { 50% { transform: scale(1.08); } }
+.res { animation: rpul .35s cubic-bezier(.2,.8,.2,1); }
+@keyframes rpul { from { opacity: .4; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.swap { transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+.swap:active { transform: rotate(180deg); }
+.star { transition: transform .2s cubic-bezier(.3,1.6,.5,1); }
+.star:active { transform: scale(1.3); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* 36 px-es gombok: a látható méret a tervé, az érintési felület 44 px */
+.hit { position: relative; }
+.hit::after { content: ''; position: absolute; inset: -4px; }
+.hit-y::after { inset: -4px 0; }
