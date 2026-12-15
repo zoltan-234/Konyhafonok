@@ -47,6 +47,9 @@ export function NewRecipe({ db, onClose, onOpen, onDirty, url, fetchPage = webFe
   const preview = useBlobUrl(draft.photo)
   const file = useRef<HTMLInputElement>(null)
   const busy = useRef(false)
+  // íráskor a fülek összecsukódnak, hogy a billentyűzet fölött több hely maradjon (mint a recept szerkesztésénél)
+  const [typed, setTyped] = useState(false)
+  const small = typed && view === 'editor'
   const dirty = view === 'editor' || (view === 'input' && !!text.trim())
   const floatOn = useFloat(view === 'editor' ? 80 : 0)
   const weights = useLiveQuery(() => loadWeights(db), [db]) ?? {}
@@ -61,6 +64,7 @@ export function NewRecipe({ db, onClose, onOpen, onDirty, url, fetchPage = webFe
 
   function pick(m: Mode) {
     say('')
+    setTyped(false)
     setMode(m)
     if (m === 'hand') { setDraft(blank(servings)); setView('editor') } else setView('input')
   }
@@ -133,6 +137,7 @@ export function NewRecipe({ db, onClose, onOpen, onDirty, url, fetchPage = webFe
     })
     if (!r.ok) { say(saveErrorText(r.error)); return false }
     say('')
+    setTyped(false)
     setSaved(r.recipe)
     setView('saved')
     return true
@@ -165,13 +170,18 @@ export function NewRecipe({ db, onClose, onOpen, onDirty, url, fetchPage = webFe
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
-      <div style={{ padding: '24px 20px 0', display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ padding: small ? '10px 20px' : '24px 20px 0', borderBottom: small ? '1px solid var(--line2)' : 0, display: 'flex', alignItems: 'center', gap: 12 }}>
         <button type="button" aria-label="Vissza" onClick={onClose} style={{ width: 44, height: 44, border: '1px solid var(--line2)', borderRadius: 14, background: 'var(--card)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#142922" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
         </button>
-        <h1 className="title" style={{ margin: 0, fontSize: 26 }}>Új recept</h1>
+        {small ? (
+          <button type="button" aria-label="Fülek megjelenítése" onClick={() => setTyped(false)} style={{ flex: 1, minWidth: 0, height: 44, padding: 0, border: 0, background: 'transparent', color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: 6, textAlign: 'left', font: '700 17px var(--font-body)' }}>
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{draft.name || 'Új recept'}</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+        ) : <h1 className="title" style={{ margin: 0, fontSize: 26 }}>Új recept</h1>}
       </div>
-      {view !== 'saved' && (
+      {view !== 'saved' && !small && (
         <div role="tablist" style={{ margin: '16px 20px 0', display: 'flex', background: '#EFEBE1', borderRadius: 14, padding: 4 }}>
           {([['hand', 'Kézzel'], ['paste', 'Beillesztés'], ['link', 'Linkről']] as const).map(([m, label]) => (
             <button
@@ -184,7 +194,11 @@ export function NewRecipe({ db, onClose, onOpen, onDirty, url, fetchPage = webFe
         </div>
       )}
 
-      <div className="scr" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: `16px 20px ${20 + (floatOn ? FLOAT_PAD : 0)}px`, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div
+        className="scr"
+        onFocus={(e) => { if (view === 'editor' && e.target.matches('input, textarea')) setTyped(true) }}
+        onScroll={(e) => { if (small && e.currentTarget.scrollTop <= 0 && !e.currentTarget.querySelector('input:focus, textarea:focus')) setTyped(false) }}
+        style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: `16px 20px ${20 + (floatOn ? FLOAT_PAD : 0)}px`, display: 'flex', flexDirection: 'column', gap: 12 }}>
         {view === 'input' && mode === 'link' && (
           <>
             <label htmlFor="link" style={{ fontSize: 13, fontWeight: 600, color: 'var(--muted)' }}>A recept linkje</label>
@@ -257,7 +271,7 @@ export function NewRecipe({ db, onClose, onOpen, onDirty, url, fetchPage = webFe
 
       {view === 'editor' && (
         <div style={{ display: 'flex', gap: 10, padding: '12px 20px 14px', borderTop: '1px solid var(--line)' }}>
-          <button type="button" onClick={() => (mode === 'hand' ? setDraft(blank(servings)) : setView('input'))} style={{ ...big, border: '1.5px solid var(--green)', background: 'transparent', color: 'var(--green)' }}>{mode === 'hand' ? 'Ürítés' : 'Vissza'}</button>
+          <button type="button" onClick={() => (mode === 'hand' ? setDraft(blank(servings)) : (setTyped(false), setView('input')))} style={{ ...big, border: '1.5px solid var(--green)', background: 'transparent', color: 'var(--green)' }}>{mode === 'hand' ? 'Ürítés' : 'Vissza'}</button>
           <button type="button" onClick={() => void save()} style={{ ...big, border: 0, background: 'var(--green)', color: 'var(--bg)' }}>Mentés</button>
         </div>
       )}

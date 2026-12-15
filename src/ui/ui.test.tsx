@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { act, createEvent, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Chip } from './Chip'
 import { Sheet } from './Sheet'
@@ -102,6 +102,26 @@ test('Sheet kis húzásra nem zárul', () => {
   fireEvent.pointerMove(g, { clientY: 140, pointerId: 1 })
   fireEvent.pointerUp(g, { clientY: 140, pointerId: 1 })
   expect(close).not.toHaveBeenCalled()
+})
+
+test('Sheet húzáskor az ujjal mozog, elengedve visszaáll; a lassú rövid húzás nem zár', () => {
+  const close = vi.fn()
+  render(<Sheet open title="X" onClose={close}>x</Sheet>)
+  const g = screen.getByTestId('sheet-grab'), box = screen.getByRole('dialog')
+  const at = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', clientY: number, ms: number) => {
+    const e = createEvent[type](g, { clientY, pointerId: 1 })
+    Object.defineProperty(e, 'timeStamp', { value: ms })
+    fireEvent(g, e)
+  }
+  at('pointerDown', 100, 1000); at('pointerMove', 130, 1100); at('pointerMove', 160, 1300)
+  // a nyitó animáció rögzítené a helyét: húzáskor ki kell kapcsolni
+  expect(box.style).toMatchObject({ transform: 'translateY(60px)', animation: 'none' })
+  at('pointerUp', 160, 1310)
+  expect(close).not.toHaveBeenCalled()
+  expect(box.style.transform).toBe('')
+  // pöccintés: ugyanennyi, de gyorsan
+  at('pointerDown', 100, 2000); at('pointerMove', 130, 2020); at('pointerMove', 160, 2040); at('pointerUp', 160, 2045)
+  expect(close).toHaveBeenCalledOnce()
 })
 
 test('Sheet tartalmának húzása nem zár', () => {

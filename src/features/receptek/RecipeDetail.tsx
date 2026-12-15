@@ -128,8 +128,13 @@ export function RecipeDetail({ db, id, onClose, onDirty, onShowList, canEdit = t
       id: recipe.id, name: edit.head.name, category: edit.head.category, minutes: minutesOf(edit.head.minutesText), servings: base,
       ingredients: edit.rows.map((x) => ({ name: x.name, qtyText: qtyText(x) })), steps: edit.steps, photo: edit.photo,
     })
-    if (!r.ok) return say(saveErrorText(r.error))
+    if (!r.ok) {
+      // a hiányzó név mezője összecsukva nem látszana
+      if (r.error === 'noName') setCompact(false)
+      return say(saveErrorText(r.error))
+    }
     setEdit(null)
+    setCompact(false)
     say('Recept elmentve')
   }
 
@@ -163,6 +168,7 @@ export function RecipeDetail({ db, id, onClose, onDirty, onShowList, canEdit = t
   async function doDelete() {
     setAsking(false)
     setEdit(null)
+    setCompact(false)
     setDeleted(await deleteRecipe(db, recipe!.id))
   }
 
@@ -185,14 +191,15 @@ export function RecipeDetail({ db, id, onClose, onDirty, onShowList, canEdit = t
   }
 
   const showPhoto = edit?.photo === null ? undefined : recipe.photoId
-  const small = (compact || typing) && !edit
+  const small = compact || typing
   const backIcon = <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#142922" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
   const timerIcon = <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5" /><path d="M12 9.5v4l2.5 2M9.5 2.5h5M12 2.5V6" /></svg>
   function onListScroll(el: HTMLElement) {
     // shortcut: a 360 px a kép és a fejrész becsült magassága háromsoros névvel; ha a fejrész tovább nő, mérni kell
     // (ennél kevesebb görgetnivalónál összecsukva nem lenne mit görgetni, és villogna)
-    if (!compact && !edit && el.scrollTop > 40 && el.scrollHeight - el.clientHeight > 360) setCompact(true)
-    else if (compact && el.scrollTop <= 0) setCompact(false)
+    if (!compact && el.scrollTop > 40 && el.scrollHeight - el.clientHeight > 360) setCompact(true)
+    // amíg egy mezőbe írsz, a görgetés ne nyissa vissza a képet a billentyűzet fölé
+    else if (compact && el.scrollTop <= 0 && !el.querySelector('input:focus, textarea:focus')) setCompact(false)
   }
   const topBtn = { position: 'absolute', top: 20, height: 44, border: 0, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2 } as const
 
@@ -201,8 +208,14 @@ export function RecipeDetail({ db, id, onClose, onDirty, onShowList, canEdit = t
       {small && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', borderBottom: '1px solid var(--line2)', background: 'var(--bg)' }}>
           <button type="button" aria-label="Vissza" onClick={onClose} style={{ width: 44, height: 44, border: 0, borderRadius: 14, background: 'var(--sand)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{backIcon}</button>
-          <div style={{ flex: 1, minWidth: 0, fontWeight: 700, fontSize: 17, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{recipe.name}</div>
-          {onTimers && <button type="button" aria-label="Időzítő" onClick={onTimers} style={{ width: 44, height: 44, border: 0, borderRadius: 14, background: 'var(--sand)', color: '#142922', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{timerIcon}</button>}
+          {edit ? (
+            <button type="button" aria-label="Név és kép megjelenítése" onClick={() => setCompact(false)} style={{ flex: 1, minWidth: 0, height: 44, padding: 0, border: 0, background: 'transparent', color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: 6, textAlign: 'left', font: '700 17px var(--font-body)' }}>
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{edit.head.name || 'Recept neve'}</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d="m6 9 6 6 6-6" /></svg>
+            </button>
+          ) : <div style={{ flex: 1, minWidth: 0, fontWeight: 700, fontSize: 17, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{recipe.name}</div>}
+          {edit && <button type="button" onClick={() => void done()} style={{ height: 44, padding: '0 16px', border: 0, borderRadius: 14, background: 'var(--green)', color: 'var(--bg)', font: '700 13px var(--font-body)', flexShrink: 0 }}>Kész</button>}
+          {!edit && onTimers && <button type="button" aria-label="Időzítő" onClick={onTimers} style={{ width: 44, height: 44, border: 0, borderRadius: 14, background: 'var(--sand)', color: '#142922', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{timerIcon}</button>}
         </div>
       )}
       <div style={{ height: small ? 0 : 230, transition: 'height .2s', overflow: 'hidden', flexShrink: 0, position: 'relative' }}>
@@ -227,12 +240,12 @@ export function RecipeDetail({ db, id, onClose, onDirty, onShowList, canEdit = t
       </div>
 
       <div style={{ marginTop: small ? 0 : -24, background: 'var(--bg)', borderRadius: small ? 0 : '24px 24px 0 0', position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '22px 20px 0', gap: 14 }}>
-        {edit ? (
+        {small ? null : edit ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <HeadFields value={edit.head} onChange={(head) => setEdit({ ...edit, head })} />
             <PhotoButtons hasPhoto={!!preview || !!showPhoto} onPhoto={(photo) => setEdit({ ...edit, photo })} onError={say} />
           </div>
-        ) : small ? null : (
+        ) : (
           <div>
             <h1 className="title" style={{ margin: 0, fontSize: 28 }}>{recipe.name}</h1>
             <div style={{ marginTop: 6, fontSize: 13, color: 'var(--muted)' }}>{[recipe.minutes !== null ? `${recipe.minutes} perc` : null, recipe.category, recipe.url ? hostOf(recipe.url) : 'saját recept'].filter(Boolean).join(' · ')}</div>
@@ -259,7 +272,9 @@ export function RecipeDetail({ db, id, onClose, onDirty, onShowList, canEdit = t
           ))}
         </div>
 
-        <div className="scr" role="tabpanel" onScroll={(e) => onListScroll(e.currentTarget)} style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 20 + (floatOn ? FLOAT_PAD : 0) }}>
+        <div className="scr" role="tabpanel" onScroll={(e) => onListScroll(e.currentTarget)}
+          // szerkesztésnél a mezőbe lépve csukódik; kilépéskor nem nyílik vissza, mert elugrana a gomb az ujj alól
+          onFocus={(e) => { if (edit && e.target.matches('input, textarea')) setCompact(true) }} style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 20 + (floatOn ? FLOAT_PAD : 0) }}>
           {tab === 'ing' && !edit && recipe.ingredients.map((i, k) => {
             const need = scaleQty(i.qty, base, n)
             const st = ingredientStock(i, need, pantry, weights)

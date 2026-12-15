@@ -107,9 +107,13 @@ test('rossz mennyiség és üres név nem ment', async () => {
   expect(await screen.findByText('Ezt a mennyiséget nem értem: kb sok. Írd így: 2 db, 25 dkg, vagy hagyd üresen.')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Kész' })).toBeVisible()
   await user.clear(q); await user.type(q, '1')
+  await user.click(screen.getByRole('button', { name: 'Név és kép megjelenítése' }))
   await user.clear(screen.getByLabelText('Recept neve'))
+  await user.click(q)
   await user.click(screen.getByRole('button', { name: 'Kész' }))
   expect(await screen.findByText('Adj nevet a receptnek')).toBeVisible()
+  // a hiányzó név mezője előjön
+  expect(screen.getByLabelText('Recept neve')).toBeVisible()
   expect((await getRecipe(d, id))!.name).toBe('Paprikás csirke')
 })
 
@@ -256,11 +260,29 @@ test('rövid receptnél nem csukódik össze', async () => {
   expect(screen.getByRole('heading', { name: 'Paprikás csirke' })).toBeInTheDocument()
 })
 
-test('szerkesztés közben nem csukódik össze', async () => {
+test('szerkesztéskor a mezőbe lépve összecsukódik a kép, a névre koppintva visszanyílik', async () => {
+  const user = await setup()
+  await user.click(screen.getByRole('button', { name: 'Szerkesztés' }))
+  expect(screen.getByLabelText('Recept neve')).toBeVisible()
+  await user.click(screen.getByRole('tab', { name: 'Elkészítés' }))
+  await user.click(screen.getAllByLabelText('Lépés szövege')[0])
+  expect(screen.queryByLabelText('Recept neve')).toBeNull()
+  // írás közben a lista teteje nem nyitja vissza, és a mezőből kilépve sem ugrik el semmi
+  scroll(0)
+  await user.click(screen.getByRole('button', { name: '+ Lépés' }))
+  expect(screen.getAllByLabelText('Lépés szövege')).toHaveLength(5)
+  expect(screen.queryByLabelText('Recept neve')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Név és kép megjelenítése' }))
+  expect(screen.getByLabelText('Recept neve')).toHaveValue('Paprikás csirke')
+})
+
+test('összecsukva is menthető a szerkesztés, utána a kép újra látszik', async () => {
   const user = await setup()
   await user.click(screen.getByRole('button', { name: 'Szerkesztés' }))
   scroll(60)
-  expect(screen.getByRole('button', { name: 'Kész' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('Recept neve')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Kész' }))
+  expect(await screen.findByRole('heading', { name: 'Paprikás csirke' })).toBeVisible()
 })
 
 test('jegyzet írásakor a kép összecsukódik, kilépve visszanyílik', async () => {

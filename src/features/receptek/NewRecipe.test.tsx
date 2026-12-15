@@ -191,3 +191,15 @@ test('linkről: hibás képcímmel a recept kép nélkül jön be', async () => 
   await screen.findByText('6 hozzávaló · 3 lépés – minden mező javítható')
   expect(fetchImage).not.toHaveBeenCalled()
 })
+
+test('íráskor a fülek összecsukódnak, a névre koppintva visszajönnek', async () => {
+  const user = setup()
+  await user.click(screen.getByRole('tab', { name: 'Kézzel' }))
+  await user.type(screen.getByLabelText('Recept neve'), 'Leves')
+  expect(screen.queryByRole('tab', { name: 'Kézzel' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: '+ Lépés' }))
+  expect(screen.getAllByLabelText('Lépés')).toHaveLength(2)
+  await user.click(screen.getByRole('button', { name: 'Fülek megjelenítése' }))
+  expect(screen.getByRole('tab', { name: 'Kézzel' })).toBeVisible()
+  expect(screen.getByLabelText('Recept neve')).toHaveValue('Leves')
+})
